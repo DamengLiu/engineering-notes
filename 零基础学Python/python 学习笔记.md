@@ -1,16 +1,33 @@
 # 零基础学 Python · 学习笔记
 
-这份笔记以课程的 [Python 知识树](materials/python_knowledge_map.jpg) 为索引，用自己的练习解释知识点。基础部分用来查阅，重难点保留代码、运行现象和设计取舍。`middle` 和 `hard` 沿用练习目录里的标记。
+这份笔记沿着课程的 [Python 知识树](materials/python_knowledge_map.jpg)，用做过的练习串起语言基础、多线程和综合项目。可以按目录里的问题查阅，也可以跟着案例看代码怎么运行、为什么这么设计。
 
-练习根目录是 `D:\Develop\Study\零基础学Python\code`。文中的代码链接以本笔记所在目录为起点，可以从 Markdown 直接跳回源码。
+## 全文目录
 
-| 原图分支 | 笔记章节 | 读完能回答的问题 |
-|---|---|---|
-| 0–3 解释器、数据类型、变量与运算符、流程控制 | 一、语言基础 | 程序由谁运行？如何选择数据结构和控制流程？ |
-| 4–6 文件、输入输出、异常 | 二、文件、输入输出与异常 | 数据怎么进出程序？发生错误时怎么收尾？ |
-| 7–8 函数和模块、面向对象 | 三、函数、模块与面向对象 | 代码怎么复用？状态由谁持有？ |
-| 9 多线程 | 四、多线程 | 任务怎么分配、共享状态怎么保护、程序怎么结束？ |
-| 10–11 标准库、第三方库 | 五、标准库、第三方库与综合项目 | 如何借助库解决问题？一个小工程怎样分层？ |
+- **一、语言基础** · 程序由谁运行？如何选择数据结构和控制流程？
+  - 1.1 程序从哪里开始运行
+  - 1.2 类型、变量与运算
+  - 1.3 根据操作选择数据结构
+  - 1.4 条件和循环怎样配合
+- **二、文件、输入输出与异常** · 数据怎么进出程序？发生错误时怎么收尾？
+  - 2.1 把输入、计算和输出分开看
+  - 2.2 文件读写的三个选择
+  - 2.3 异常怎样处理，资源怎样归还 `middle`
+- **三、函数、模块与面向对象** · 代码怎么复用？状态由谁持有？
+  - 3.1 函数的输入、输出和作用域
+  - 3.2 迭代器按需取值，闭包保留状态 `middle`
+  - 3.3 装饰器的两段执行过程 `middle → hard`
+  - 3.4 模块组织代码，对象组织状态 `middle`
+- **四、多线程** · 任务怎么分配、共享状态怎么保护、程序怎么结束？
+  - 4.1 从生产者与消费者理解等待 `hard`
+  - 4.2 文件搜索器：目录树怎么分给线程 `hard`
+  - 4.3 本机聊天室：谁持有共享状态，谁负责收尾 `hard`
+- **五、标准库、第三方库与综合项目** · 如何借助库解决问题？一个小工程怎样分层？
+  - 5.1 按问题查库
+  - 5.2 网页已经拿到了，为什么结果还是空的 `middle`
+  - 5.3 dbdb：从一行字典赋值读懂存储分层 `hard`
+
+`middle` 和 `hard` 沿用练习目录的难度标记。练习源码位于本笔记旁的 `code/` 目录，可通过正文里的代码链接打开。
 
 ## 一、语言基础
 
@@ -20,7 +37,8 @@
 
 虚拟环境解决项目之间的依赖隔离。用 PyCharm 时，项目解释器和运行配置共同影响你实际使用哪个 Python。排查「终端能跑、IDE 里报错」时，先比较 `sys.executable`，再检查当前工作目录。解释器决定从哪里找包，工作目录决定相对路径从哪里找文件。
 
-回看 [hello_world.py](<code/python_demo/04 - done/hello_world.py>)、[PyCharm 安装与配置](materials/setup_pycharm_win10.pdf)。
+回看 [hello_world.py](code/python_demo/04-done/hello_world.py)、PyCharm 安装与配置（`materials/setup_pycharm_win10.pdf`）。
+
 
 ### 1.2 类型、变量与运算
 
@@ -28,7 +46,7 @@
 
 读从终端拿来的数字时，先问当前值是什么类型。`"100" + "20"` 得到字符串 `"10020"`，`int("100") + int("20")` 才得到 `120`。格式化输出是最后一步，计算过程中保留数值类型。
 
-回看 [美元换算练习](<code/exercise/3 变量 - done/3_01_usd_to_cny.py>)。
+回看 [美元换算练习](code/exercise/3-变量-done/3_01_usd_to_cny.py)。
 
 ### 1.3 根据操作选择数据结构
 
@@ -42,7 +60,7 @@
 
 字符串和元组都是不可变序列。可以用切片生成新值，也可以拼接出一个新元组。列表允许原地增删。选什么类型，先看后续要做的操作。
 
-回看 [序列练习](<code/exercise/4 序列 - done/README.md>)、[映射和集合练习](<code/exercise/6 映射和集合 - done/README.md>)。
+回看 [序列练习](code/exercise/4-序列-done/README.md)、[映射和集合练习](code/exercise/6-映射和集合-done/README.md)。
 
 ### 1.4 条件和循环怎样配合
 
@@ -50,7 +68,7 @@
 
 星座程序适合把这些概念串起来。先把月日看成一组数据，再按日期边界比较，找到所属区间。
 
-回看 [条件练习](<code/exercise/5 条件和循环 - done/5_1_if.py>)、[循环练习](<code/exercise/5 条件和循环 - done/5_2_loop.py>)、[星座练习](<code/python_demo/10 - done/zodiac_v3.py>)。
+回看 [条件练习](code/exercise/5-条件和循环-done/5_1_if.py)、[循环练习](code/exercise/5-条件和循环-done/5_2_loop.py)、[星座练习](code/python_demo/10-done/zodiac_v3.py)。
 
 ## 二、文件、输入输出与异常
 
@@ -60,7 +78,7 @@
 
 `print()` 把内容展示给人，`return` 把结果交给调用方。在求和练习中，两者看起来都能让你「看到答案」。到了第 31 讲，包装函数必须接到结果并继续返回，这个区别就会直接影响输出。
 
-回看 [输入与求和](<code/exercise/9 函数 - done/9_1_input_and_sum.py>)。
+回看 [输入与求和](code/exercise/9-函数-done/9_1_input_and_sum.py)。
 
 ### 2.2 文件读写的三个选择
 
@@ -68,7 +86,7 @@
 
 日期练习先写入日期字符串，再读取前四个字符。三国人物统计则可以分成「读文本 → 匹配人物名 → 汇总结果」。这三步适合分别验证。先确认文本读到了，再改匹配逻辑，比同时查路径、编码和正则省力。
 
-回看 [日期文件练习](<code/exercise/7 文件和输入输出 - done/7_file.py>)、[三国人物统计](<code/python_demo/26 - done/sanguo_v3.py>)。
+回看 [日期文件练习](code/exercise/7-文件和输入输出-done/7_file.py)、[三国人物统计](code/python_demo/26-done/sanguo_v3.py)。
 
 ### 2.3 异常怎样处理，资源怎样归还 `middle`
 
@@ -84,7 +102,7 @@ __enter__ → 块内打印 test 并抛错 → __exit__ 收到异常信息 → Na
 
 **自查。** 如果 `__exit__` 打印了退出信息，这能说明异常已被处理了吗？检查它的返回值，再判断外层会不会收到异常。
 
-回看 [异常练习](<code/exercise/8 错误和异常 - done/8_except_error.py>)、[with_test.py](<code/python_demo/38 - done（middle）/with_test.py>)。
+回看 [异常练习](code/exercise/8-错误和异常-done/8_except_error.py)、[with_test.py](code/python_demo/38-done-middle/with_test.py)。
 
 ## 三、函数、模块与面向对象
 
@@ -94,7 +112,7 @@ __enter__ → 块内打印 test 并抛错 → __exit__ 收到异常信息 → Na
 
 写递归时，可以用一个很小的输入手算，分别标出「什么时候停止」和「上一层拿到下一层的结果后做什么」。
 
-回看 [求最大最小值](<code/exercise/9 函数 - done/9_2_max_min.py>)、[阶乘练习](<code/exercise/9 函数 - done/9_3_fact.py>)、[函数系列实验](<code/python_demo/22 - done (middle)/func_test.py>)。
+回看 [求最大最小值](code/exercise/9-函数-done/9_2_max_min.py)、[阶乘练习](code/exercise/9-函数-done/9_3_fact.py)、[函数系列实验](code/python_demo/22-done-middle/func_test.py)。
 
 ### 3.2 迭代器按需取值，闭包保留状态 `middle`
 
@@ -110,7 +128,7 @@ print(list(values))  # []
 
 闭包关注的是函数还记得哪些外层变量。`counter(5)` 和 `counter(10)` 每次各创建一个 `cnt`，再返回各自的 `add_one()`。因此先调用前者两次会得到 `6`、`7`，再调用后者第一次仍得到 `11`。这个例子也解释了下一节的 `wrapper` 如何在以后调用时仍然拿得到原函数。
 
-回看 [迭代与高阶函数实验](<code/python_demo/22 - done (middle)/func_test.py>)、[闭包计数器](<code/python_demo/28 - done（middle）/func_test2.py>)。
+回看 [迭代与高阶函数实验](code/python_demo/22-done-middle/func_test.py)、[闭包计数器](code/python_demo/28-done-middle/func_test2.py)。
 
 ### 3.3 装饰器的两段执行过程 `middle → hard`
 
@@ -123,7 +141,7 @@ print(list(values))  # []
 
 两道课后练习各有一个值得留下的边界。颜色练习通过 ANSI 控制码向终端发出改色指令，支持情况取决于输出环境。超时练习用线程实现等待上限，`Thread.join(timeout)` 到点返回时，工作线程可能仍在运行，详见第四章。
 
-回看 [基础计时装饰器](<code/python_demo/30 - done（middle）/func_test4.py>)、[带参数装饰器与输出对照](<code/python_demo/31 - done（hard）/func_test5.py>)、[超时练习](<code/exercise/11 装饰器 - done (hard)/11_1_decorator_time.py>)、[终端变色练习](<code/exercise/11 装饰器 - done (hard)/11_2_decorator_color.py>)。
+回看 [基础计时装饰器](code/python_demo/30-done-middle/func_test4.py)、[带参数装饰器与输出对照](code/python_demo/31-done-hard/func_test5.py)、[超时练习](code/exercise/11-装饰器-done-hard/11_1_decorator_time.py)、[终端变色练习](code/exercise/11-装饰器-done-hard/11_2_decorator_color.py)。
 
 ### 3.4 模块组织代码，对象组织状态 `middle`
 
@@ -131,7 +149,7 @@ print(list(values))  # []
 
 用字典表示玩家时，角色信息和值单独存放，打印和更新交给外部代码。用 `Player` 时，实例持有名字、血量和职业，也提供相应的操作。读类时先问：**它持有什么状态？这些状态什么时候建立、谁可以修改？** 这个办法可以直接用来读下一章的聊天室。
 
-回看 [导入示例](<code/python_demo/33 - done/mod_test.py>)、[Player 与继承示例](<code/python_demo/35 - done（middle）/class_test.py>)。
+回看 [导入示例](code/python_demo/33-done/mod_test.py)、[Player 与继承示例](code/python_demo/35-done-middle/class_test.py)。
 
 ## 四、多线程
 
@@ -147,7 +165,7 @@ print(list(values))  # []
 
 超时练习里，`Thread.join(timeout)` 返回后可以用 `is_alive()` 检查线程。只要工作线程还活着，它就可能继续执行原函数，包括写文件之类的副作用。这个实现给调用方设了等待上限。
 
-回看 [生产者与消费者](<code/python_demo/40 - done（hard）/con_cus.py>)、[超时装饰器](<code/exercise/11 装饰器 - done (hard)/11_1_decorator_time.py>)。
+回看 [生产者与消费者](code/python_demo/40-done-hard/con_cus.py)、[超时装饰器](code/exercise/11-装饰器-done-hard/11_1_decorator_time.py)。
 
 ### 4.2 文件搜索器：目录树怎么分给线程 `hard`
 
@@ -162,7 +180,7 @@ print(list(values))  # []
 
 对照这两版时，值得带走的是**先划清任务边界，再决定要共享什么**。工作线程只返回各自的结果时，就能把汇总集中到一个地方。
 
-回看 [文件搜索器及线程池对照](<code/exercise/12 多线程 - done (hard)/12_1_filename_search.py>)。
+回看 [文件搜索器及线程池对照](code/exercise/12-多线程-done-hard/12_1_filename_search.py)。
 
 ### 4.3 本机聊天室：谁持有共享状态，谁负责收尾 `hard`
 
@@ -179,7 +197,7 @@ V1 由会话直接操作服务端持有的在线名单。V2 把查重、登记�
 
 **自查。** 两个人同时注册同一个名字，为什么「先查重，之后再加锁登记」仍会出错？读完这一节，应能指出哪两步必须一起保护。
 
-回看 [聊天室 V1](<code/exercise/12 多线程 - done (hard)/12_2_2_chat_room_V1.py>)、[聊天室 V2](<code/exercise/12 多线程 - done (hard)/12_2_3_chat_room_V2.py>)、[设计与本机运行说明](<code/exercise/12 多线程 - done (hard)/chat-room-design.md>)。
+回看 [聊天室 V1](code/exercise/12-多线程-done-hard/12_2_2_chat_room_V1.py)、[聊天室 V2](code/exercise/12-多线程-done-hard/12_2_3_chat_room_V2.py)、[设计与本机运行说明](code/exercise/12-多线程-done-hard/chat-room-design.md)。
 
 ## 五、标准库、第三方库与综合项目
 
@@ -187,13 +205,13 @@ V1 由会话直接操作服务端持有的在线名单。V2 把查重、登记�
 
 | 问题 | 对照知识点 | 练习入口 |
 |---|---|---|
-| 怎么取时间、看时间结构 | `time`、`datetime` | [时间练习](<code/python_demo/47 - done/time_test.py>) |
-| 怎么判断路径、拼接路径 | `os`、`os.path`、`pathlib` | [目录练习](<code/python_demo/49 - done/dir_test.py>) |
-| 怎么组织一维或多维数据 | NumPy `ndarray`、形状 | [NumPy 练习](<code/python_demo/51 - done/numpy_test.py>) |
-| 怎么操作带行列标签的数据 | pandas `Series`、`DataFrame` | [pandas 练习](<code/python_demo/55 - done/pandas_test.py>) |
-| 怎么从 CSV 读数据并展示 | pandas 读取、Matplotlib 与 Seaborn 绘图 | [鸢尾花绘图练习](<code/python_demo/59 - done/plt_test.py>) |
+| 怎么取时间、看时间结构 | `time`、`datetime` | [时间练习](code/python_demo/47-done/time_test.py) |
+| 怎么判断路径、拼接路径 | `os`、`os.path`、`pathlib` | [目录练习](code/python_demo/49-done/dir_test.py) |
+| 怎么组织一维或多维数据 | NumPy `ndarray`、形状 | [NumPy 练习](code/python_demo/51-done/numpy_test.py) |
+| 怎么操作带行列标签的数据 | pandas `Series`、`DataFrame` | [pandas 练习](code/python_demo/55-done/pandas_test.py) |
+| 怎么从 CSV 读数据并展示 | pandas 读取、Matplotlib 与 Seaborn 绘图 | [鸢尾花绘图练习](code/python_demo/59-done/plt_test.py) |
 
-日志、命令行参数、归档、JSON 和测试等主题可以按需从 [标准库讲义](materials/std_lib.pdf) 回查。原图里的 TensorFlow 作为课程索引保留。数据工具这里主要用本地已有的数组、表格和绘图案例。
+日志、命令行参数、归档、JSON 和测试等主题可以按需从 标准库讲义（`materials/std_lib.pdf`） 回查。原图里的 TensorFlow 作为课程索引保留。数据工具这里主要用本地已有的数组、表格和绘图案例。
 
 ### 5.2 网页已经拿到了，为什么结果还是空的 `middle`
 
@@ -203,7 +221,7 @@ V1 由会话直接操作服务端持有的在线名单。V2 把查重、登记�
 
 下一讲的 BeautifulSoup 可以按标签和属性解析 HTML。可以把它和正则版放在一起回看，观察页面属性顺序或标签嵌套变化时，两种写法各依赖哪些条件。
 
-回看 [正则提取](<code/python_demo/66 - done（middle）/pachong5.py>)、[分步骤练习](<code/python_demo/66 - done（middle）/pachong5_min.py>)、[BeautifulSoup 示例](<code/python_demo/69 - done/pachong6.py>)。
+回看 [正则提取](code/python_demo/66-done-middle/pachong5.py)、[分步骤练习](code/python_demo/66-done-middle/pachong5_min.py)、[BeautifulSoup 示例](code/python_demo/69-done/pachong6.py)。
 
 ### 5.3 dbdb：从一行字典赋值读懂存储分层 `hard`
 
@@ -226,4 +244,4 @@ V1 由会话直接操作服务端持有的在线名单。V2 把查重、登记�
 
 最后顺手厘清源码与构建产物。`dbdb/` 是回看和修改源码的入口，`setup.py` 描述包的构建配置。构建目录里的副本用于构建或分发。
 
-回看 [dbdb 读写示例](<code/python_demo/71 - done（hard）/code/dbdb/test.py>)、[dbdb 项目结构与设计](<code/python_demo/71 - done（hard）/code/README-dbdb-design.md>)、[包配置](<code/python_demo/71 - done（hard）/code/setup.py>)。
+回看 [dbdb 读写示例](code/python_demo/71-done-hard/code/dbdb/test.py)、[dbdb 项目结构与设计](code/python_demo/71-done-hard/code/README-dbdb-design.md)、[包配置](code/python_demo/71-done-hard/code/setup.py)。
