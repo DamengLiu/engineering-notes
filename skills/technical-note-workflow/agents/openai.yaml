@@ -1,0 +1,4 @@
+interface:
+  display_name: "技术复盘与学习笔记"
+  short_description: "核对素材，组织目录与案例，按 Notion 或其他格式交付"
+  default_prompt: "Use $technical-note-workflow to turn these materials into a clear technical or study note in the requested format."
