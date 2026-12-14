@@ -1,8 +1,9 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 from app.main import app
 
+# TestClient 在测试进程内把请求交给 FastAPI，路由和中间件都会执行，无需启动 Uvicorn。
 client = TestClient(app)
 
 def test_live_and_request_id():
@@ -12,13 +13,14 @@ def test_live_and_request_id():
     assert result.json()["request_id"] == result.headers["X-Request-ID"] != "untrusted"
 
 def test_ready():
-    with patch("app.main.engine.connect") as connect:
-        connect.return_value.__enter__.return_value = MagicMock()
+    # 在路由使用连接的地方临时替换 connect，退出 with 后自动恢复。真实连通性另用 curl 验证。
+    with patch("app.main.engine.connect"):
         result = client.get("/api/v1/health/ready")
     assert result.status_code == 200
     assert result.json()["data"]["database"] == "up"
 
 def test_database_down_does_not_affect_liveness():
+    # side_effect 让每次连接都抛出异常。把 secret 写入异常，便于断言响应没有泄露原文。
     with patch("app.main.engine.connect", side_effect=OperationalError("secret", {}, Exception("secret"))):
         result = client.get("/api/v1/health/ready")
         assert client.get("/api/v1/health/live").status_code == 200
