@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 from app.main import app
@@ -12,8 +12,7 @@ def test_live_and_request_id():
     assert result.json()["request_id"] == result.headers["X-Request-ID"] != "untrusted"
 
 def test_ready():
-    with patch("app.main.engine.connect") as connect:
-        connect.return_value.__enter__.return_value = MagicMock()
+    with patch("app.main.engine.connect"):
         result = client.get("/api/v1/health/ready")
     assert result.status_code == 200
     assert result.json()["data"]["database"] == "up"
