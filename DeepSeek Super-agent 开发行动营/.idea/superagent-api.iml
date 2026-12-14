@@ -4,6 +4,7 @@
     <content url="file://$MODULE_DIR$/SuperAgent-Python/backend">
       <excludeFolder url="file://$MODULE_DIR$/SuperAgent-Python/backend/.venv" />
     </content>
+    <orderEntry type="jdk" jdkName="D:\Develop\Study\DeepSeek Super-agent 开发行动营\SuperAgent-Python\backend\.venv" jdkType="Python SDK" />
     <orderEntry type="sourceFolder" forTests="false" />
   </component>
 </module>
