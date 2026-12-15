@@ -2,7 +2,7 @@
 
 点击工作台的“重试”，跟着一次请求看懂系统分工、后端启动、数据库查询和异常处理。
 
-[课程要求](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/materials/%E7%AC%AC%202%20%E5%91%A8%EF%BC%9A%E6%A0%B8%E5%BF%83%E9%93%BE%E8%B7%AF%E6%8E%A7%E5%88%B6%E9%9D%A2%E4%B8%8E%E5%B7%A5%E4%BD%9C%E5%85%A5%E5%8F%A3/05-SuperAgent-Python%E9%A1%B9%E7%9B%AE%E5%88%9D%E5%A7%8B%E5%8C%96-AI%E6%89%A7%E8%A1%8C%E6%96%87%E6%A1%A3.md) · [本机启动与验收](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/README.md)　·　蓝色链接打开 GitHub 课程快照。查看本地文件可按 `Ctrl+Shift+N`，输入 `main.tsx:11` 等文件名和行号。
+[课程要求](../../materials/第%202%20周：核心链路控制面与工作入口/05-SuperAgent-Python项目初始化-AI执行文档.md) · [本机启动与验收](../../SuperAgent-Python/README.md)　·　在 PyCharm 的 Markdown 源码区，把光标放在链接路径的文件名上，按 `Ctrl+B` 打开本地文件，按 `Ctrl+G` 定位行号。
 
 <details open style="margin: 0.85em 0;">
 <summary><strong style="color:#64BDB3;font-size:1.12em">第一节　技术选型与整体架构</strong></summary>
@@ -71,14 +71,14 @@
 <details style="margin:0.38em 0 0.38em 1.4em">
 <summary><span style="color:#86ACD7">1.4</span>　整体链路</summary>
 
-点击“重试”，[checkStatus()](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/frontend/src/main.tsx#L11) 发起 `GET /api/v1/health/ready`。浏览器访问当前站点，代理保留原路径并转发到后端。两种环境共用同一行前端请求代码。
+点击“重试”，[checkStatus()](../../SuperAgent-Python/frontend/src/main.tsx)（第 11 行）发起 `GET /api/v1/health/ready`。浏览器访问当前站点，代理保留原路径并转发到后端。两种环境共用同一行前端请求代码。
 
 | 环境 | 浏览器入口 | 代理转发目标 | 后端访问 MySQL |
 |---|---|---|---|
-| 本地开发 | 127.0.0.1:5173（默认） | [Vite](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/frontend/vite.config.ts#L3) → 127.0.0.1:8000 | 127.0.0.1:3307 |
-| [Compose 部署](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/docker-compose.yml) | localhost:8080 | [Nginx](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/frontend/nginx.conf#L5) → backend:8000 | mysql:3306 |
+| 本地开发 | [127.0.0.1:5173](http://127.0.0.1:5173/)（默认） | [Vite](../../SuperAgent-Python/frontend/vite.config.ts)（第 3 行） → 127.0.0.1:8000 | 127.0.0.1:3307 |
+| [Compose 部署](../../SuperAgent-Python/docker-compose.yml) | [localhost:8080](http://localhost:8080/) | [Nginx](../../SuperAgent-Python/frontend/nginx.conf)（第 5 行） → backend:8000 | mysql:3306 |
 
-读这张表时，先确定**谁在访问谁**。本机运行的后端访问 3307，Docker 将这个端口映射到 MySQL 容器内的 3306。后端也运行在 Compose 中时，它可以在内部网络直接访问 `mysql:3306`。此时后端容器里的 `127.0.0.1` 指向它自己。
+浏览器入口需先启动对应服务，本地端口以 Vite 实际输出为准。读这张表时，先确定**谁在访问谁**。本机运行的后端访问 3307，Docker 将这个端口映射到 MySQL 容器内的 3306。后端也运行在 Compose 中时，它可以在内部网络直接访问 `mysql:3306`。此时后端容器里的 `127.0.0.1` 指向它自己。
 
 **跟一次转发**
 
@@ -139,7 +139,7 @@ Python 便于集成模型 API、Agent 框架和工具库。FastAPI 利用类型�
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-uv 使用项目环境运行 Uvicorn。冒号左边的 `app.main` 指向 [app/main.py](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L13)，右边的 `app` 是 Uvicorn 要加载的应用对象。读源码时先跟着两个 import 走。
+uv 使用项目环境运行 Uvicorn。冒号左边的 `app.main` 指向 [app/main.py](../../SuperAgent-Python/backend/app/main.py)（第 13 行），右边的 `app` 是 Uvicorn 要加载的应用对象。读源码时先跟着两个 import 走。
 
 ```text
 main.py 开始导入
@@ -165,7 +165,7 @@ main.py 开始导入
 <details style="margin:0.38em 0 0.38em 1.4em">
 <summary><span style="color:#86ACD7">2.2</span>　配置加载</summary>
 
-[settings = Settings()](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/core/config.py#L20) 在模块首次导入时执行。以端口为例，先看环境变量 DB_PORT，再看项目根目录的 .env，最后用默认值 3307。Pydantic 负责把配置转换并校验为整数。
+[settings = Settings()](../../SuperAgent-Python/backend/app/core/config.py)（第 20 行）在模块首次导入时执行。以端口为例，先看环境变量 DB_PORT，再看项目根目录的 .env，最后用默认值 3307。Pydantic 负责把配置转换并校验为整数。
 
 同一解释器按相同模块名再次导入时，Python 通常从 `sys.modules` 取出已有模块。因此两个文件可以共用一个配置对象。修改 .env 后需重启进程重新读取。
 
@@ -182,11 +182,11 @@ main.py 开始导入
 <details style="margin:0.38em 0 0.38em 1.4em">
 <summary><span style="color:#86ACD7">2.3</span>　数据库初始化</summary>
 
-[create_engine()](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/db/database.py#L11) 根据配置创建引擎和连接池，实际取连接要等到 `engine.connect()`。所以端口填成非法字符串可能在启动时就报错，而 MySQL 停机通常要到查询时才会暴露。
+[create_engine()](../../SuperAgent-Python/backend/app/db/database.py)（第 11 行）根据配置创建引擎和连接池，实际取连接要等到 `engine.connect()`。所以端口填成非法字符串可能在启动时就报错，而 MySQL 停机通常要到查询时才会暴露。
 
-**迁移单独执行。** [Alembic](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/migrations/env.py) 复用应用的引擎定义，导入模型以注册表结构。执行 `uv run alembic upgrade head` 时，[首个迁移脚本](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/migrations/versions/0001_system_metadata.py) 负责建表。用 `uv run alembic current` 核对版本，本课应为 `0001 (head)`。
+**迁移单独执行。** [Alembic](../../SuperAgent-Python/backend/migrations/env.py) 复用应用的引擎定义，导入模型以注册表结构。执行 `uv run alembic upgrade head` 时，[首个迁移脚本](../../SuperAgent-Python/backend/migrations/versions/0001_system_metadata.py) 负责建表。用 `uv run alembic current` 核对版本，本课应为 `0001 (head)`。
 
-**区分模型、迁移和实际的表。** [SystemMetadata](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/db/models.py) 描述 Python 侧看到的表结构。迁移里的 `upgrade()` 记录这一版要执行的建表操作。MySQL 里的真实表则是执行迁移之后得到的结果。只改模型文件，已有数据库不会自动改变。
+**区分模型、迁移和实际的表。** [SystemMetadata](../../SuperAgent-Python/backend/app/db/models.py) 描述 Python 侧看到的表结构。迁移里的 `upgrade()` 记录这一版要执行的建表操作。MySQL 里的真实表则是执行迁移之后得到的结果。只改模型文件，已有数据库不会自动改变。
 
 可以在 backend 目录执行 `uv run alembic upgrade head --sql`，离线查看计划生成的 SQL。找到 `CREATE TABLE system_metadata` 和 key 的唯一约束，再对照迁移脚本。这个命令不会修改数据库，也无法证明真实库已经完成升级。
 
@@ -195,7 +195,7 @@ main.py 开始导入
 <details style="margin:0.38em 0 0.38em 1.4em">
 <summary><span style="color:#86ACD7">2.4</span>　应用与路由注册</summary>
 
-[main.py](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L18) 创建 FastAPI 应用，初始化日志，再注册中间件、异常处理器和路由。装饰器 `@app.get("/api/v1/health/ready")` 把请求方法和路径关联到 `ready` 函数。此时函数体里的 SQL 还没有执行。
+[main.py](../../SuperAgent-Python/backend/app/main.py)（第 18 行）创建 FastAPI 应用，初始化日志，再注册中间件、异常处理器和路由。装饰器 `@app.get("/api/v1/health/ready")` 把请求方法和路径关联到 `ready` 函数。此时函数体里的 SQL 还没有执行。
 
 用两条路由把注册与调用分开观察。
 
@@ -244,7 +244,7 @@ main.py 开始导入
 <details style="margin:0.38em 0 0.38em 1.4em">
 <summary><span style="color:#86ACD7">3.1</span>　请求接收</summary>
 
-代理把 GET 请求交给监听 8000 端口的 Uvicorn。Uvicorn 处理 HTTP 通信，通过 ASGI 接口调用 FastAPI 应用。想跟踪自己的代码，可以从 [main.py 第 33 行](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L33) 开始打断点。
+代理把 GET 请求交给监听 8000 端口的 Uvicorn。Uvicorn 处理 HTTP 通信，通过 ASGI 接口调用 FastAPI 应用。想跟踪自己的代码，可以从 [main.py 第 33 行](../../SuperAgent-Python/backend/app/main.py) 开始打断点。
 
 同一个地址可以从两个入口访问。在 PowerShell 中分别执行下列命令，第二条的端口按 Vite 输出调整。
 
@@ -283,7 +283,7 @@ result = await call_next(request)
 <details style="margin:0.38em 0 0.38em 1.4em">
 <summary><span style="color:#86ACD7">3.3</span>　路由调度</summary>
 
-FastAPI 用 GET 和路径匹配 [ready()](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L63)，根据 `request: Request` 传入本次请求对象。
+FastAPI 用 GET 和路径匹配 [ready()](../../SuperAgent-Python/backend/app/main.py)（第 63 行），根据 `request: Request` 传入本次请求对象。
 
 ```text
 事件循环线程    request_context() 等待后续响应
@@ -302,7 +302,7 @@ PyMySQL 会同步等待数据库。把路由写成普通 `def`，FastAPI 会安�
 <details style="margin:0.38em 0 0.38em 1.4em">
 <summary><span style="color:#86ACD7">3.4</span>　数据库访问</summary>
 
-[main.py 第 66～68 行](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L66) 是本次请求真正访问数据库的位置。
+[main.py 第 66～68 行](../../SuperAgent-Python/backend/app/main.py) 是本次请求真正访问数据库的位置。
 
 ```python
 with engine.connect() as connection:
@@ -360,7 +360,7 @@ PyMySQL 是同步驱动，查询过程中线程需要等待。FastAPI 把普通 
 <details style="margin:0.38em 0 0.38em 1.4em">
 <summary><span style="color:#86ACD7">4.1</span>　统一响应</summary>
 
-查询成功时，`ready()` 返回 200。捕获到数据库异常时，它返回 503。两条路径都调用 [response()](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L27) 构造 JSON 响应。
+查询成功时，`ready()` 返回 200。捕获到数据库异常时，它返回 503。两条路径都调用 [response()](../../SuperAgent-Python/backend/app/main.py)（第 27 行）构造 JSON 响应。
 
 以断库为例，HTTP 状态码是 503，响应体进一步说明哪项依赖不可用。下面的请求标识为示例。
 
@@ -391,12 +391,12 @@ PyMySQL 是同步驱动，查询过程中线程需要等待。FastAPI 把普通 
 
 | 发生了什么 | 谁处理 | 返回结果 |
 |---|---|---|
-| 数据库连接或查询抛出 SQLAlchemyError | [ready()](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L69) | 503，依赖不可用 |
-| 请求路径不存在 | [http_error()](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L52) | 404，未找到资源 |
-| 请求参数校验失败 | [validation_error()](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L48) | 422，参数不合法 |
-| 其他未处理异常传回中间件 | [request_context()](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L38) | 500，内部错误 |
+| 数据库连接或查询抛出 SQLAlchemyError | [ready()](../../SuperAgent-Python/backend/app/main.py)（第 69 行） | 503，依赖不可用 |
+| 请求路径不存在 | [http_error()](../../SuperAgent-Python/backend/app/main.py)（第 52 行） | 404，未找到资源 |
+| 请求参数校验失败 | [validation_error()](../../SuperAgent-Python/backend/app/main.py)（第 48 行） | 422，参数不合法 |
+| 其他未处理异常传回中间件 | [request_context()](../../SuperAgent-Python/backend/app/main.py)（第 38 行） | 500，内部错误 |
 
-数据库异常已在路由中转换为响应，因此中间件收到的是一个 503 响应。它会照常记录请求日志。可以在 [test_health.py](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/tests/test_health.py) 中对照这几种情况。
+数据库异常已在路由中转换为响应，因此中间件收到的是一个 503 响应。它会照常记录请求日志。可以在 [test_health.py](../../SuperAgent-Python/backend/tests/test_health.py) 中对照这几种情况。
 
 **一次 503 会不会再被改成 500？** 不会。执行到 `except SQLAlchemyError` 时，路由已经处理了异常并正常返回响应。中间件的 `await call_next(request)` 得到结果后继续执行。只有未处理的异常从这里抛出，才进入项目中间件的兜底分支。
 
@@ -407,7 +407,7 @@ PyMySQL 是同步驱动，查询过程中线程需要等待。FastAPI 把普通 
 <details style="margin:0.38em 0 0.38em 1.4em">
 <summary><span style="color:#86ACD7">4.3</span>　日志追踪</summary>
 
-回到第三节暂停的 `await call_next(request)`。取得响应后，[中间件后半段](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/backend/app/main.py#L42) 加入响应头、记录路径、状态码和耗时，再把响应交回框架发送。
+回到第三节暂停的 `await call_next(request)`。取得响应后，[中间件后半段](../../SuperAgent-Python/backend/app/main.py)（第 42 行）加入响应头、记录路径、状态码和耗时，再把响应交回框架发送。
 
 **亲手追踪一次请求。** 打开浏览器开发者工具的网络面板，点击“重试”，选中最新的 ready 请求。复制响应头 `X-Request-ID`，核对响应体和后端终端日志里的 `request_id`。三处应一致，再点一次应得到新标识。
 
@@ -424,7 +424,7 @@ PyMySQL 是同步驱动，查询过程中线程需要等待。FastAPI 把普通 
 <details style="margin:0.38em 0 0.38em 1.4em">
 <summary><span style="color:#86ACD7">4.4</span>　前端状态更新</summary>
 
-[checkStatus()](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/frontend/src/main.tsx#L14) 解析响应。HTTP 成功且 `data.status` 为 `ready` 时，页面显示“可用”。收到 503 时，`fetch()` 通常仍会返回响应，前端根据 `response.ok` 判为不可用。网络或 JSON 解析失败也会显示“不可用”。
+[checkStatus()](../../SuperAgent-Python/frontend/src/main.tsx)（第 14 行）解析响应。HTTP 成功且 `data.status` 为 `ready` 时，页面显示“可用”。收到 503 时，`fetch()` 通常仍会返回响应，前端根据 `response.ok` 判为不可用。网络或 JSON 解析失败也会显示“不可用”。
 
 **对照两个接口。** 工作台只请求 ready。要区分后端进程和数据库的状态，需要再查一次 live。
 
@@ -434,7 +434,7 @@ PyMySQL 是同步驱动，查询过程中线程需要等待。FastAPI 把普通 
 | 停止 | 200 | 503，down | 不可用 |
 | 恢复 | 200 | 200，up | 可用 |
 
-live 能应答，说明后端进程仍在运行。ready 只执行 `SELECT 1`，即使返回 200 也无法确认业务表已经建好。断库练习仅在独立测试库中进行，操作见 [README](https://github.com/DamengLiu/engineering-notes/blob/47ab224f7dc0b5a902b4c2a8a6ad86ae159704e7/DeepSeek%20Super-agent%20%E5%BC%80%E5%8F%91%E8%A1%8C%E5%8A%A8%E8%90%A5/SuperAgent-Python/README.md)。
+live 能应答，说明后端进程仍在运行。ready 只执行 `SELECT 1`，即使返回 200 也无法确认业务表已经建好。断库练习仅在独立测试库中进行，操作见 [README](../../SuperAgent-Python/README.md)。
 
 **为什么停掉数据库后，页面有时还显示“可用”？** 工作台保存的是上一次检查的结果。组件首次挂载时会检查一次，此后由按钮手动触发，没有定时轮询。点击后先进入 loading，并暂时禁用按钮。收到结果后，React 根据新状态更新页面。
 
