@@ -11,7 +11,7 @@ SuperAgent 是面向企业的 AI 协作工作系统：员工可以与 AI 协作�
 | 项目 | 位置 |
 | --- | --- |
 | 本地代码 | `D:\Develop\Study\SuperAgent` |
-| 本文所在资料目录 | `D:\Develop\Study\DeepSeek Super-agent 开发行动营\SuperAgent-Java` |
+| 本文所在资料目录 | `D:\Develop\Study\DeepSeek-Super-agent-开发行动营\SuperAgent-Java` |
 | Git 仓库 | https://github.com/oryx-labs/SuperAgent |
 | 项目网站 | https://oryx-labs.github.io/SuperAgent/ |
 | 本机访问地址 | http://localhost:18080 |

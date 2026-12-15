@@ -2,7 +2,7 @@
 
 点击工作台的“重试”，跟着一次请求看懂系统分工、后端启动、数据库查询和异常处理。
 
-[课程要求](../../materials/第%202%20周：核心链路控制面与工作入口/05-SuperAgent-Python项目初始化-AI执行文档.md) · [本机启动与验收](../../SuperAgent-Python/README.md)　·　在 PyCharm 的 Markdown 源码区，把光标放在链接路径的文件名上，按 `Ctrl+B` 打开本地文件，按 `Ctrl+G` 定位行号。
+[课程要求](../../materials/第2周：核心链路控制面与工作入口/05-SuperAgent-Python项目初始化-AI执行文档.md) · [本机启动与验收](../../SuperAgent-Python/README.md)　·　在 PyCharm 预览区点击链接打开本地文件，按 `Ctrl+G` 定位到标注的行号。
 
 <details open style="margin: 0.85em 0;">
 <summary><strong style="color:#64BDB3;font-size:1.12em">第一节　技术选型与整体架构</strong></summary>
