@@ -9,6 +9,8 @@ from tempfile import TemporaryDirectory
 from . import AGENTS, ENVIRONMENTS, Config, Request, Runtime
 
 
+# 第 06 讲阅读起点：先用默认的 mock + local 跑一遍。
+# 跟代码时先看这里的 submit → events → wait，再到 __init__.py 看 Handle.run。
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--env", choices=ENVIRONMENTS)
@@ -21,6 +23,7 @@ async def main():
         raise ValueError("workspace root unavailable")
     runtime = Runtime(cfg)
     with TemporaryDirectory(dir=root) as directory:
+        # 这里模拟未来 Chat 服务提交的请求。临时目录仅供本次演示使用，退出 with 时自动清理。
         req = Request("分析会员提醒规则", Path(directory), scenario=args.scenario)
         agent = AGENTS[cfg.runtime_agent]()
         plugin = ENVIRONMENTS[cfg.runtime_env]
@@ -38,8 +41,10 @@ async def main():
             # 提交成功先拿到运行 ID，进程真正启动后才会收到 started。
             handle = await runtime.submit(req)
             print(handle.id)
+            # 每次循环只取一条事件。下一条还没到时，当前协程让出执行机会，后台任务继续读 CLI。
             async for event in handle.events():
                 print(json.dumps(event, ensure_ascii=False))
+            # 这里为了演示先打印过程再检查结果。只关心成败的调用方也可以直接 await handle.wait()。
             if (await handle.wait())["status"] != "succeeded":
                 raise SystemExit(1)
         finally:

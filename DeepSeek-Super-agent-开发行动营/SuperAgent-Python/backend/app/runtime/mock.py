@@ -9,6 +9,7 @@ req = json.loads(sys.stdin.readline())
 mode = req["scenario"]
 
 
+# 这里运行在独立的 Python 子进程中。print 每次写一行 JSON，父进程的 Handle.drain 负责读回这些行。
 def emit(kind, **data):
     print(json.dumps(dict(type=kind, **data), ensure_ascii=False))
 
@@ -17,11 +18,13 @@ emit("init", session_id=req["session"] or "test-" + uuid.uuid4().hex)
 emit("text", text="恢复测试会话" if req["session"] else "开始测试")
 if mode == "slow":
     sys.stdin.read()  # EOF 请求正常停止
+    # 故意让 fail 场景在输出正常结果后返回非零退出码，用来检查运行层是否也验证了进程状态。
     sys.exit()
 if mode == "stubborn":
     time.sleep(60)
 if mode == "stderr":
     print("mock diagnostic", file=sys.stderr)
+# 同时往两条管道写入大量数据，用来检查调用方不读事件时，运行层能否继续排空管道。
 if mode == "flood":
     for i in range(512):
         emit("text", text=str(i) + "x" * 4096)

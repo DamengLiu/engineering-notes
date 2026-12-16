@@ -45,6 +45,7 @@ class Local:
         if not self.cmd.control_pipe:
             keys.extend(["HOME", "PATH"])
         env = {k: os.environ[k] for k in keys if k in os.environ}
+        # 三个 PIPE 把父子进程连接起来。父进程向 stdin 写目标，从 stdout 读事件，从 stderr 读诊断信息。
         self.proc = await asyncio.create_subprocess_exec(
             *self.cmd.argv, cwd=self.path, env=env, start_new_session=os.name == "posix",
             stdin=PIPE, stdout=PIPE, stderr=PIPE)
@@ -65,6 +66,7 @@ class Local:
         if os.name == "posix":
             while True:
                 try:
+                    # 信号 0 只检查进程组是否存在。主进程退出后，同组子进程可能仍在运行。
                     os.killpg(self.resource, 0)
                 except ProcessLookupError:
                     break
@@ -93,6 +95,8 @@ class Docker(Local):
                      "import json,uuid;open('/opt/mock.py').close()")
 
     async def start(self):
+        # 先 create 拿到容器 ID，再通过 start -ai 接入它的输入和输出。
+        # self.proc 是本机 Docker 客户端，self.resource 才是后续停止和清理使用的容器 ID。
         self.resource = await docker(
             "create", "-i", "--init", "--network=none", "--user=65534:65534", "--cpus=1",
             "--memory=256m", "--pids-limit=64", "--cap-drop=ALL",
@@ -116,6 +120,7 @@ class Docker(Local):
 
     async def confirm(self):
         code = await self.proc.wait()
+        # 客户端断开时，容器仍可能在执行。这里再向 Engine 查询容器本身的状态和退出码。
         status = await docker("inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}",
                               self.resource)
         if not status.startswith("exited "):
