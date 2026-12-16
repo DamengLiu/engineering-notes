@@ -27,6 +27,7 @@ class Config(Settings):
 
 @dataclass(frozen=True)
 class Request:
+    # Request 描述上层想做的事。可执行文件和环境由服务端配置选择，调用方只提交目标等业务信息。
     goal: str
     workspace: Path
     session: str | None = None
@@ -48,6 +49,8 @@ class Protocol:
     session = result = usage = None
     error = False
 
+    # 输入是从 stdout 拼好的一行 JSON。以 Mock 为例，init 保存会话，text 返回要展示的文字，
+    # result 留给 Handle.run 判断成败。后者还要等进程退出，才能产生运行层的 finished。
     def parse(self, raw):
         event = json.loads(raw.decode("utf8"))
         kind = event["type"]
@@ -94,6 +97,7 @@ class Mock(Protocol):
     def command(self, req, cfg):
         if req.scenario not in ("success", "fail", "stderr", "slow", "stubborn", "flood"):
             raise ValueError("unknown mock scenario")
+        # Local 复用当前虚拟环境的解释器。容器看不到宿主机路径，因此 Docker 分支改用镜像内的路径。
         argv = (sys.executable, "-I", str(Path(__file__).with_name("mock.py")))
         if cfg.runtime_env == "docker":
             argv = ("/usr/local/bin/python", "-I", "/opt/mock.py")
@@ -108,6 +112,7 @@ class Claude(Protocol):
     def command(self, req, cfg):
         if not cfg.runtime_claude or cfg.runtime_env != "local" or req.scenario != "success":
             raise ValueError("Claude requires explicit local configuration")
+        # -p 让 CLI 非交互执行。stream-json 便于逐行解析，partial messages 用于接收增量片段。
         args = [cfg.runtime_claude, "-p", "--verbose", "--output-format",
                 "stream-json", "--include-partial-messages", "--tools", ""]
         if req.session is not None:
