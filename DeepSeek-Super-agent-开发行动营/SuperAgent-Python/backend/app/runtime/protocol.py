@@ -1,0 +1,122 @@
+import json
+import logging
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from uuid import UUID
+
+from pydantic import PositiveFloat, PositiveInt
+from app.core.config import ROOT, Settings
+
+
+# 沿用第 05 讲的 .env 加载规则，只在创建运行时的时候校验这些扩展配置。
+class Config(Settings):
+    model_config = {"allow_inf_nan": False, "validate_assignment": True}
+    runtime_agent: str = "mock"
+    runtime_env: str = "local"
+    runtime_root: Path = ROOT / "workspaces"
+    runtime_timeout: PositiveFloat = 120
+    runtime_grace: PositiveFloat = 5
+    runtime_force: PositiveFloat = 5
+    runtime_buffer: PositiveInt = 1024**2
+    runtime_display: PositiveInt = 65536
+    runtime_record: PositiveInt = 4 * 1024**2
+    runtime_image: str = "superagent-mock:06"
+    runtime_claude: str = ""
+
+
+@dataclass(frozen=True)
+class Request:
+    goal: str
+    workspace: Path
+    session: str | None = None
+    model_id: str | None = None
+    context_materials: tuple[str, ...] = ()
+    scenario: str = "success"
+    request_id: str | None = None
+
+
+@dataclass(frozen=True)
+# 适配器构造启动参数，执行环境负责创建进程。目标经 stdin 传入，避免出现在命令行中。
+class Command:
+    argv: tuple[str, ...]
+    stdin: bytes
+    control_pipe: bool
+
+
+class Protocol:
+    session = result = usage = None
+    error = False
+
+    def parse(self, raw):
+        event = json.loads(raw.decode("utf8"))
+        kind = event["type"]
+        if kind == "result":
+            if self.result is not None or not isinstance(event["is_error"], bool):
+                raise ValueError
+            self.error = event["is_error"]
+            self.result = event.get("result", "") if self.error else event["result"]
+            if not isinstance(self.result, str):
+                raise ValueError
+            # 最终用量取 result 的累计值。中间事件可能重复报告同一批 Token，不能再次相加。
+            usage = event.get("usage") or {}
+            cost = event.get("total_cost_usd")
+            if usage or cost is not None:
+                self.usage = {key: usage.get(key) for key in (
+                    "input_tokens", "output_tokens", "cache_read_input_tokens",
+                    "cache_creation_input_tokens")}
+                for value in [*self.usage.values(), cost]:
+                    if value is not None and (type(value) not in (float, int) or value < 0):
+                        raise ValueError
+                self.usage.update(source=self.source, total_cost_usd=cost,
+                                  cumulative=True, unit="tokens/USD")
+        elif (kind == "init" and self.source == "test") or (
+                kind == "system" and event.get("subtype") == "init"):
+            self.session = event.get("session_id")
+            if self.session is not None and not isinstance(self.session, str):
+                raise ValueError
+        elif kind == "text" and self.source == "test":
+            return event["text"]
+        elif kind == "stream_event" and self.source != "test":
+            # 只展示文本增量，避免后续 assistant 完整消息把同一段文字再显示一遍。
+            delta = event["event"].get("delta", {})
+            if delta.get("type") == "text_delta":
+                return delta["text"]
+        else:
+            logging.getLogger(__name__).debug("ignored event type=%s",
+                kind if kind in ("assistant", "system") else "other")
+
+
+class Mock(Protocol):
+    source = "test"
+    capabilities = ("resume", "usage")
+
+    def command(self, req, cfg):
+        if req.scenario not in ("success", "fail", "stderr", "slow", "stubborn", "flood"):
+            raise ValueError("unknown mock scenario")
+        argv = (sys.executable, "-I", str(Path(__file__).with_name("mock.py")))
+        if cfg.runtime_env == "docker":
+            argv = ("/usr/local/bin/python", "-I", "/opt/mock.py")
+        data = dict(goal=req.goal, scenario=req.scenario, session=req.session)
+        return Command(argv, json.dumps(data).encode() + b"\n", True)
+
+
+class Claude(Protocol):
+    source = "claude.result"
+    capabilities = ("model", "resume", "usage")
+
+    def command(self, req, cfg):
+        if not cfg.runtime_claude or cfg.runtime_env != "local" or req.scenario != "success":
+            raise ValueError("Claude requires explicit local configuration")
+        args = [cfg.runtime_claude, "-p", "--verbose", "--output-format",
+                "stream-json", "--include-partial-messages", "--tools", ""]
+        if req.session is not None:
+            args.extend(["--resume", str(UUID(req.session))])
+        if req.model_id is not None:
+            if not req.model_id.strip() or req.model_id.startswith("-"):
+                raise ValueError("invalid model")
+            args.extend(["--model", req.model_id])
+        return Command(tuple(args), req.goal.encode(), False)
+
+
+AGENTS = {"mock": Mock, "claude": Claude}
