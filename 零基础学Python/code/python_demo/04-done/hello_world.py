@@ -1,4 +1,4 @@
-# 这是我的第一个Python程序
+    # 这是我的第一个Python程序
 
 import time # 我导入了一个时间模块
 
