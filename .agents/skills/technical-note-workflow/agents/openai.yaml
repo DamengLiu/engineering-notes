@@ -1,4 +1,0 @@
-interface:
-  display_name: "项目 README、学习笔记与技术复盘"
-  short_description: "核对素材，整理可复现的使用说明、学习笔记和技术复盘"
-  default_prompt: "使用 $technical-note-workflow，按目标读者和实际材料整理项目 README、学习笔记或技术复盘。"
