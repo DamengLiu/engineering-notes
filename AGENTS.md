@@ -34,5 +34,5 @@
 ## 项目技能
 
 - 贯通理解、实践和复盘时，按需阅读 `skills/learning-practice/SKILL.md`。
-- 整理学习笔记或技术复盘时，按需阅读 `skills/technical-note-workflow/SKILL.md`。
+- 整理学习笔记或技术复盘时，按需阅读 `$document-craft`。
 - 简单问答和小修改无需强制套用完整流程。
