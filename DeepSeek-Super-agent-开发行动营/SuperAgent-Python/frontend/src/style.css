@@ -4,12 +4,17 @@
 
 body {
   margin: 0;
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'Microsoft YaHei',
+    sans-serif;
   color: #202737;
   background: #f7f8fb;
 }
 
-button, textarea {
+button,
+textarea {
   font: inherit;
 }
 
@@ -75,7 +80,8 @@ button:disabled {
   min-height: calc(100vh - 64px);
 }
 
-.agents, .info {
+.agents,
+.info {
   background: #fff;
   padding: 24px 18px;
 }
@@ -96,7 +102,8 @@ button:disabled {
   font-size: 13px;
 }
 
-.section-title span, .muted {
+.section-title span,
+.muted {
   color: #a4aab6;
   font-weight: 400;
 }
@@ -111,7 +118,8 @@ button:disabled {
   margin-top: 20px;
 }
 
-.orb, .welcome-icon {
+.orb,
+.welcome-icon {
   display: grid;
   place-items: center;
   background: linear-gradient(140deg, #8a83e8, #aaa3f1);
@@ -122,7 +130,8 @@ button:disabled {
   font-size: 22px;
 }
 
-.agent-selected small, .profile small {
+.agent-selected small,
+.profile small {
   display: block;
   color: #9b9fac;
   margin-top: 3px;
@@ -170,7 +179,8 @@ button:disabled {
   margin: 24px 0 8px;
 }
 
-.welcome p, .page > p {
+.welcome p,
+.page > p {
   color: #9299a6;
 }
 
