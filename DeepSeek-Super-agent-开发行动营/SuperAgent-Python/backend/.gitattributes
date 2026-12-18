@@ -1,0 +1,4 @@
+app/**/*.py text eol=lf
+tests/**/*.py text eol=lf
+pyproject.toml text eol=lf
+uv.lock text eol=lf

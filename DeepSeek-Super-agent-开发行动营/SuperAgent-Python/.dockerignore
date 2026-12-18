@@ -5,3 +5,6 @@
 frontend/dist
 .env
 .git
+workspaces
+**/.ruff_cache
+**/.uv-cache
