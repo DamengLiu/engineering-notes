@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import re
 import signal
@@ -10,14 +11,28 @@ PIPE = asyncio.subprocess.PIPE
 
 async def docker(*args):
     proc = await asyncio.create_subprocess_exec("docker", *args, stdout=PIPE,
-                                                stderr=asyncio.subprocess.DEVNULL)
+                                                stderr=PIPE)
     try:
-        data, _ = await asyncio.wait_for(proc.communicate(), 10)
+        data, stderr = await asyncio.wait_for(proc.communicate(), 10)
     finally:
         if proc.returncode is None:
             proc.kill()
             await proc.wait()
     if proc.returncode:
+        # 只记录固定分类，避免 Docker 原始报错泄露宿主路径或请求内容。
+        if args[0] == "create":
+            message = stderr.lower()
+            reasons = {
+                "access_denied": (b"denied", b"forbidden", b"not permitted"),
+                "bind_mount": (b"mount", b"bind source", b"file sharing"),
+                "image": (b"no such image", b"pull access"),
+                "engine": (b"connect", b"daemon is not running"),
+                "invalid_option": (b"invalid", b"unknown flag"),
+            }
+            reason = next((key for key, hints in reasons.items()
+                           if any(hint in message for hint in hints)), "unknown")
+            logging.getLogger("superagent.runtime").error(
+                "docker create failed: reason=%s exit_code=%s", reason, proc.returncode)
         raise RuntimeError("Docker command failed: " + args[0])
     return data.decode().strip()
 

@@ -3,9 +3,8 @@ import asyncio
 import json
 import logging
 import os
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
+from .workspace import temporary_workspace
 from . import AGENTS, ENVIRONMENTS, Config, Request, Runtime
 
 
@@ -22,9 +21,9 @@ async def main():
     if not root.is_dir():
         raise ValueError("workspace root unavailable")
     runtime = Runtime(cfg)
-    with TemporaryDirectory(dir=root) as directory:
+    with temporary_workspace(root, docker=cfg.runtime_env == "docker") as directory:
         # 这里模拟未来 Chat 服务提交的请求。临时目录仅供本次演示使用，退出 with 时自动清理。
-        req = Request("分析会员提醒规则", Path(directory), scenario=args.scenario)
+        req = Request("分析会员提醒规则", directory, scenario=args.scenario)
         agent = AGENTS[cfg.runtime_agent]()
         plugin = ENVIRONMENTS[cfg.runtime_env]
         print(dict(registered=list(ENVIRONMENTS), agents=list(AGENTS), selected=cfg.runtime_env,

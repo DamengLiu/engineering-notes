@@ -8,10 +8,12 @@ import pytest
 
 from app.runtime import Config, Request, Runtime
 from app.runtime.environments import docker
+from app.runtime.workspace import temporary_workspace
 
 
-def test_docker(tmp_path):
-    asyncio.run(exercise(tmp_path))
+def test_docker():
+    with temporary_workspace(docker=True) as path:
+        asyncio.run(exercise(path))
 
 
 async def exercise(path: Path):
