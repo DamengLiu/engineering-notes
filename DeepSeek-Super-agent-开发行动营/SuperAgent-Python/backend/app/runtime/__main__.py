@@ -1,16 +1,19 @@
+"""运行时的命令行入口。可加 --scenario fail 观察进程异常退出时的事件和结果。"""
+
 import argparse
 import asyncio
 import json
 import logging
 import os
 
-from .workspace import temporary_workspace
 from . import AGENTS, ENVIRONMENTS, Config, Request, Runtime
+from .workspace import temporary_workspace
 
 
 # 第 06 讲阅读起点：先用默认的 mock + local 跑一遍。
 # 跟代码时先看这里的 submit → events → wait，再到 __init__.py 看 Handle.run。
 async def main():
+    """在一次性工作区中演示提交、订阅和等待。传入 --check 时仅检查所选配置与依赖。"""
     parser = argparse.ArgumentParser()
     parser.add_argument("--env", choices=ENVIRONMENTS)
     parser.add_argument("--scenario", default="success")
@@ -26,10 +29,19 @@ async def main():
         req = Request("分析会员提醒规则", directory, scenario=args.scenario)
         agent = AGENTS[cfg.runtime_agent]()
         plugin = ENVIRONMENTS[cfg.runtime_env]
-        print(dict(registered=list(ENVIRONMENTS), agents=list(AGENTS), selected=cfg.runtime_env,
-                   windows_single_mock_only=(os.name == "nt" and cfg.runtime_env == "local"),
-                   external=plugin.external, container=plugin.isolated, operations=plugin.operations,
-                   capabilities=agent.capabilities, claude_configured=bool(cfg.runtime_claude)))
+        print(
+            dict(
+                registered=list(ENVIRONMENTS),
+                agents=list(AGENTS),
+                selected=cfg.runtime_env,
+                windows_single_mock_only=(os.name == "nt" and cfg.runtime_env == "local"),
+                external=plugin.external,
+                container=plugin.isolated,
+                operations=plugin.operations,
+                capabilities=agent.capabilities,
+                claude_configured=bool(cfg.runtime_claude),
+            )
+        )
         if args.check:
             await plugin(cfg, req.workspace, agent.command(req, cfg)).check()
             print("Selected configuration and dependencies OK. Login and model access untested.")
@@ -47,6 +59,7 @@ async def main():
             if (await handle.wait())["status"] != "succeeded":
                 raise SystemExit(1)
         finally:
+            # 即使上面抛出 SystemExit 也会执行 finally。空字典表示没有待确认清理的资源。
             print("Unconfirmed:", await runtime.close())
 
 

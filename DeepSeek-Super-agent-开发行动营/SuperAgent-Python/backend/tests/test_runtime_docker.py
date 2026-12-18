@@ -1,4 +1,5 @@
 """Requires an existing local image. Never pull or build during tests."""
+
 import asyncio
 import json
 import os
@@ -12,11 +13,13 @@ from app.runtime.workspace import temporary_workspace
 
 
 def test_docker():
+    """让测试和命令行演示使用相同的临时目录权限策略，退出时仅清理本次工作区。"""
     with temporary_workspace(docker=True) as path:
         asyncio.run(exercise(path))
 
 
 async def exercise(path: Path):
+    """先检查引擎和预构建镜像，再逐个运行四种场景。依赖缺失时跳过，不能据此判断容器行为。"""
     cfg = Config(runtime_env="docker", runtime_agent="mock", runtime_root=path)
     try:
         await docker("version", "--format", "{{.Server.Version}}")
@@ -29,13 +32,18 @@ async def exercise(path: Path):
     if os.name == "posix":
         path.chmod(0o755)
     try:
-        for mode, status in [("success", "succeeded"), ("fail", "failed"),
-                             ("slow", "cancelled"), ("slow", "timed_out")]:
+        for mode, status in [
+            ("success", "succeeded"),
+            ("fail", "failed"),
+            ("slow", "cancelled"),
+            ("slow", "timed_out"),
+        ]:
             cfg.runtime_timeout = 5 if status == "timed_out" else 30
             h = await rt.submit(Request("docker", path, scenario=mode))
             events = []
             async for e in h.events():
                 events.append(e["type"])
+                # 利用慢任务还活着的时间检查挂载和隔离参数。等取消后容器可能已被移除，就无法检查了。
                 if e["type"] == "started" and status == "cancelled":
                     cid = h.env.resource
                     info = json.loads(await docker("inspect", cid))[0]
