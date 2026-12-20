@@ -47,15 +47,17 @@ class Local:
 
     external = isolated = False
     operations = ("start", "stop", "resume")
-    resource = proc = None
+    resource = proc = job = None
 
     def __init__(self, cfg, path, cmd):
         self.cfg, self.path, self.cmd = cfg, path, cmd
 
     async def check(self):
-        """提前检查可执行文件。Windows 本地模式只支持能通过输入管道停止的单进程 Mock。"""
+        """提前检查可执行文件。Windows 外部 CLI 必须使用原生可执行文件和 Job 管理进程树。"""
         if os.name == "nt" and not self.cmd.control_pipe:
-            raise ValueError("Windows process tree unsupported, single-process mock only")
+            if Path(self.cmd.argv[0]).suffix.lower() != ".exe":
+                raise ValueError("Windows CLI requires a native .exe")
+            from . import windows_job  # noqa: F401
         exe = Path(self.cmd.argv[0])
         if not exe.is_absolute() or not exe.is_file() or not os.access(exe, os.X_OK):
             raise ValueError("CLI unavailable")
@@ -67,11 +69,19 @@ class Local:
         # 只传入运行所需的环境变量，避免子进程继承后端的数据库密码等配置。
         keys = ["SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LANG"]
         if not self.cmd.control_pipe:
-            keys.extend(["HOME", "PATH"])
+            keys.extend(
+                ["HOME", "PATH", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PATHEXT", "COMSPEC"]
+            )
+        argv = self.cmd.argv
+        controlled = os.name == "nt" and not self.cmd.control_pipe
+        if controlled:
+            from .windows_job import WindowsJob, gated
+
+            argv = gated(argv)
         env = {k: os.environ[k] for k in keys if k in os.environ}
         # 三个 PIPE 把父子进程连接起来。父进程向 stdin 写目标，从 stdout 读事件，从 stderr 读诊断信息。
         self.proc = await asyncio.create_subprocess_exec(
-            *self.cmd.argv,
+            *argv,
             cwd=self.path,
             env=env,
             start_new_session=os.name == "posix",
@@ -80,6 +90,15 @@ class Local:
             stderr=PIPE,
         )
         self.resource = self.proc.pid
+        if controlled:
+            try:
+                self.job = WindowsJob(self.proc.pid)
+                self.proc.stdin.write(b"!")
+            except Exception:
+                # 未能加入 Job 就不执行 CLI，禁止降级为无法回收的普通进程。
+                with suppress(ProcessLookupError):
+                    self.proc.kill()
+                raise
 
     async def stop(self, force):
         """按 force 选择温和停止或强制终止。在 Windows 上关闭输入会让 slow 场景读到 EOF。"""
@@ -87,6 +106,9 @@ class Local:
             if os.name == "posix":
                 # 启动时创建了独立会话，因此可以只向本次运行的进程组发送信号。
                 os.killpg(self.resource, signal.SIGKILL if force else signal.SIGTERM)
+            elif self.job:
+                # CLI 输入在发送目标后已关闭，Windows 没有通用的温和停止信号。
+                self.job.stop()
             elif force:
                 self.proc.kill()
             else:
@@ -95,6 +117,9 @@ class Local:
     async def confirm(self):
         """等待主进程退出并返回退出码。在 POSIX 系统上还要确认同组进程全部结束。"""
         code = await self.proc.wait()
+        if self.job:
+            while self.job.active():
+                await asyncio.sleep(0.03)
         if os.name == "posix":
             while True:
                 try:
@@ -110,6 +135,9 @@ class Local:
         if self.proc.stdin:
             self.proc.stdin.close()
         await self.confirm()
+        if self.job:
+            self.job.close()
+            self.job = None
 
 
 class Docker(Local):
