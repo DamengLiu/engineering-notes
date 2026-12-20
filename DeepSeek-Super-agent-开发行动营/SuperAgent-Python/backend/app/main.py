@@ -20,12 +20,21 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
+from app.chat import lifespan, router
 from app.core.config import settings
 from app.db.database import engine
 
 # uvicorn app.main:app 会导入 app/main.py，取出下面的 app 对象。
 # 导入时执行装饰器注册路由，收到匹配的请求时才调用对应函数。
-app = FastAPI(title="SuperAgent API")
+app = FastAPI(title="SuperAgent API", lifespan=lifespan)
+app.include_router(router)
+
+
+@app.exception_handler(SQLAlchemyError)
+async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+    return response(request, "DEPENDENCY_UNAVAILABLE", "Database unavailable", None, 503)
+
+
 logger = logging.getLogger("superagent.request")
 logger.setLevel(getattr(logging, settings.log_level.upper(), logging.INFO))
 # 本日志器直接写到标准输出，避免父日志器再输出一遍。
