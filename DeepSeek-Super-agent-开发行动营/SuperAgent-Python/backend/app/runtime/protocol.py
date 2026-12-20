@@ -18,6 +18,10 @@ class Config(Settings):
     """从项目配置读取插件选择、超时和输出预算。PositiveInt 等字段在创建配置时检查取值。"""
 
     model_config = {"allow_inf_nan": False, "validate_assignment": True}
+    chat_owner: str = "local"
+    chat_model: str | None = None
+    chat_input: PositiveInt = 32768
+    chat_output: PositiveInt = 1048576
     runtime_agent: str = "mock"
     runtime_env: str = "local"
     runtime_root: Path = ROOT / "workspaces"
