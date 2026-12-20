@@ -6,7 +6,30 @@ import json
 import logging
 
 from . import AGENTS, ENVIRONMENTS, Config, Request, Runtime
+from .protocol import Command
 from .workspace import temporary_workspace
+
+
+async def check_codex_login(cfg, workspace, executable):
+    """通过同一个 Local 环境查询登录状态，不打印 CLI 原文，不向模型提交任务。"""
+    cmd = Command((executable, "login", "status"), b"", False)
+    env = ENVIRONMENTS["local"](cfg, workspace, cmd)
+    await env.check()
+    try:
+        await env.start()
+        try:
+            await asyncio.wait_for(env.proc.communicate(b""), 10)
+        except TimeoutError:
+            raise SystemExit("Codex 登录检查超时，请在终端检查 codex login status。") from None
+        if env.proc.returncode:
+            raise SystemExit(
+                "无法确认 Codex 登录状态，请运行 codex login status，按需执行 codex login。"
+            )
+    finally:
+        if env.proc:
+            if env.proc.returncode is None:
+                await env.stop(True)
+            await asyncio.wait_for(env.cleanup(), cfg.runtime_force)
 
 
 # 第 06 讲阅读起点：先用默认的 mock + local 跑一遍。
@@ -57,8 +80,15 @@ async def main():
             )
         )
         if args.check:
-            await plugin(cfg, req.workspace, agent.command(req, cfg)).check()
-            print("Selected configuration and dependencies OK. Login and model access untested.")
+            cmd = agent.command(req, cfg)
+            if cfg.runtime_agent == "codex":
+                await check_codex_login(cfg, req.workspace, cmd.argv[0])
+                print("Codex 登录检查通过。尚未验证网络连通性或模型权限。")
+            else:
+                await plugin(cfg, req.workspace, cmd).check()
+                print(
+                    "Selected configuration and dependencies OK. Login and model access untested."
+                )
             return
         try:
             # 提交成功先拿到运行 ID，进程真正启动后才会收到 started。
@@ -77,4 +107,7 @@ async def main():
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None

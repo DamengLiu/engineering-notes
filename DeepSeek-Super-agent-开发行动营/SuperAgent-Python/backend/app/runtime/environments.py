@@ -72,6 +72,12 @@ class Local:
             keys.extend(
                 ["HOME", "PATH", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PATHEXT", "COMSPEC"]
             )
+        # Codex 登录信息从用户目录读取，网络出口由终端代理决定。只传必要字段，
+        # 避免把数据库密码或其他 Agent 的密钥带进 CLI，也不改变 DeepSeek 的网络路径。
+        if self.cfg.runtime_agent == "codex" and not self.cmd.control_pipe:
+            keys.append("CODEX_HOME")
+            for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
+                keys.extend((key, key.lower()))
         argv = self.cmd.argv
         controlled = os.name == "nt" and not self.cmd.control_pipe
         if controlled:

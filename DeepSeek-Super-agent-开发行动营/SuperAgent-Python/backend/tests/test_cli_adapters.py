@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.runtime import Config, Request, Runtime
+from app.runtime.__main__ import check_codex_login
 from app.runtime.protocol import Codex, Command, DeepSeek
 
 
@@ -90,8 +91,19 @@ def test_local_cli_round_trip(tmp_path, monkeypatch, name):
             },
         ],
     }
+    # 不访问网络，用子进程断言真实的环境白名单，防止今后再次丢失代理或误传密码。
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:12345")
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    monkeypatch.setenv("DB_PASSWORD", "private")
     script = """
+import os
 import sys
+assert 'DB_PASSWORD' not in os.environ
+if sys.argv[2] == 'codex':
+    assert os.environ['HTTPS_PROXY'] == 'http://127.0.0.1:12345'
+    assert os.environ['CODEX_HOME'] == os.getcwd()
+else:
+    assert 'HTTPS_PROXY' not in os.environ and 'CODEX_HOME' not in os.environ
 assert sys.stdin.buffer.read().decode() == '测试'
 print('PRIVATE_DIAGNOSTIC',file=sys.stderr)
 print(sys.argv[1])
@@ -99,7 +111,9 @@ print(sys.argv[1])
 
     def offline(self, req, cfg):
         records = "\n".join(json.dumps(e) for e in events[name])
-        return Command((sys.executable, "-I", "-c", script, records), req.goal.encode(), False)
+        return Command(
+            (sys.executable, "-I", "-c", script, records, name), req.goal.encode(), False
+        )
 
     monkeypatch.setattr(Codex if name == "codex" else DeepSeek, "command", offline)
 
@@ -119,3 +133,21 @@ print(sys.argv[1])
             assert not await rt.close()
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("code", [0, 1])
+def test_login_check(tmp_path, code, capsys):
+    """用 Python 执行临时 login 脚本，模拟 CLI 已登录和未登录，不依赖本机账号。"""
+    (tmp_path / "login").write_text(
+        "import sys\nassert sys.argv[1:] == ['status']\n"
+        f"print('PRIVATE_AUTH_DETAIL', file=sys.stderr)\nsys.exit({code})",
+        encoding="utf8",
+    )
+    cfg = Config(runtime_agent="codex", runtime_env="local")
+    check = check_codex_login(cfg, tmp_path, sys.executable)
+    if code:
+        with pytest.raises(SystemExit, match="codex login status"):
+            asyncio.run(check)
+    else:
+        asyncio.run(check)
+    assert "PRIVATE_AUTH_DETAIL" not in str(capsys.readouterr())
