@@ -5,6 +5,8 @@ from datetime import datetime
 from sqlalchemy import DateTime, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
+# 导入时会把聊天表注册到 Base.metadata，迁移工具和测试建库都从这里取得表定义。
+from app.db import chat as chat
 from app.db.database import Base
 
 
