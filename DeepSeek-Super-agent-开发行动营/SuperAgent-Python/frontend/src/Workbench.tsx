@@ -1,4 +1,4 @@
-import { ServiceStatus } from './ServiceStatus';
+import { Chat } from './Chat';
 
 export function Workbench() {
   return (
@@ -17,30 +17,7 @@ export function Workbench() {
         <p className="muted side-note">Agent 选择将在后续接入</p>
       </aside>
 
-      <main className="chat">
-        <div className="chat-heading">
-          <strong>SuperAgent</strong>
-          <span>工作台</span>
-        </div>
-        <div className="welcome">
-          <div className="welcome-icon">✦</div>
-          <h1>今天，一起完成什么工作？</h1>
-          <p>从一个清晰的工作目标开始，让工作有序推进。</p>
-          <ServiceStatus />
-        </div>
-        <div className="composer">
-          <textarea
-            aria-label="工作目标"
-            placeholder="和 SuperAgent 说说，你想完成什么工作？"
-            disabled
-          />
-          <div className="composer-bottom">
-            <span>＋ 资料入口 · 后续实现</span>
-            <button disabled>发送</button>
-          </div>
-        </div>
-        <p className="disclaimer">聊天、资料与任务功能将在后续课程接入</p>
-      </main>
+      <Chat />
 
       <aside className="info">
         <div className="profile">
