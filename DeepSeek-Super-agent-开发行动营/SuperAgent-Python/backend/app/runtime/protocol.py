@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,7 @@ class Config(Settings):
     runtime_record: PositiveInt = 4 * 1024**2
     runtime_image: str = "superagent-mock:06"
     runtime_claude: str = ""
+    runtime_codex: str = ""
 
 
 @dataclass(frozen=True)
@@ -159,4 +161,112 @@ class Claude(Protocol):
         return Command(tuple(args), req.goal.encode(), False)
 
 
-AGENTS = {"mock": Mock, "claude": Claude}
+def _cli(explicit: str, name: str) -> str:
+    """优先使用配置的绝对路径。只在没有指定路径时查找本机原生程序。"""
+    if explicit:
+        return explicit
+    binary = name + ".exe" if os.name == "nt" else name
+    local = Path.home() / ".local" / "bin" / binary
+    if local.is_file():
+        return str(local)
+    # 不从任务目录寻找可执行文件，也不执行 npm 的 cmd / ps1 包装脚本。
+    for directory in os.get_exec_path():
+        candidate = Path(directory) / binary
+        if candidate.is_absolute() and candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    raise ValueError(f"Set RUNTIME_{name.upper()} to the absolute CLI path")
+
+
+class DeepSeek(Claude):
+    """DeepSeek 通过 Claude Code 运行，直接复用其输入、增量事件和最终结果协议。"""
+
+    source = "deepseek.claude.result"
+
+    def command(self, req: Request, cfg: Config) -> Command:
+        """只接受已指向 DeepSeek 的用户配置，避免切换到其他供应商后误发请求。"""
+        settings = Path.home() / ".claude" / "settings.json"
+        try:
+            env = json.loads(settings.read_text(encoding="utf-8-sig")).get("env", {})
+            url = env.get("ANTHROPIC_BASE_URL", "").rstrip("/")
+            model = req.model_id or env.get("ANTHROPIC_MODEL")
+            if url != "https://api.deepseek.com/anthropic" or not env.get("ANTHROPIC_AUTH_TOKEN"):
+                raise ValueError
+            if not isinstance(model, str) or not model.startswith("deepseek-"):
+                raise ValueError
+        except (OSError, AttributeError, ValueError):
+            raise ValueError(
+                "Check DeepSeek endpoint, token and model in ~/.claude/settings.json"
+            ) from None
+        # CLI 自行加载用户凭据。命令行和运行结果只携带模型名，不复制密钥。
+        cfg = cfg.model_copy(update={"runtime_claude": _cli(cfg.runtime_claude, "claude")})
+        base = super().command(req, cfg)
+        args = [*base.argv, "--setting-sources", "user", "--strict-mcp-config"]
+        if req.model_id is None:
+            args.extend(["--model", model])
+        return Command(tuple(args), base.stdin, False)
+
+
+class Codex(Protocol):
+    """将 codex exec 的逐行 JSON 转换成 Runtime 事件；每次提交启动独立的一轮。"""
+
+    source = "codex.turn"
+    capabilities = ("model", "usage")
+    last_message = None
+    completed = False
+
+    def command(self, req: Request, cfg: Config) -> Command:
+        """目标通过标准输入传递，临时只读会话不提供恢复功能。"""
+        if cfg.runtime_env != "local" or req.scenario != "success" or req.session is not None:
+            raise ValueError("Codex requires a new local run")
+        args = [
+            _cli(cfg.runtime_codex, "codex"),
+            "exec",
+            "--json",
+            "--ephemeral",
+            "--sandbox",
+            "read-only",
+        ]
+        if req.model_id is not None:
+            if not req.model_id.strip() or req.model_id.startswith("-"):
+                raise ValueError("invalid model")
+            args.extend(["--model", req.model_id])
+        return Command((*args, "-"), req.goal.encode(), False)
+
+    def parse(self, raw: bytes) -> str | None:
+        """只展示助手消息。等整轮完成才确认最后一条消息，防止把中途进度当作成功结果。"""
+        event = json.loads(raw.decode("utf8"))
+        kind = event["type"]
+        if kind in ("turn.failed", "error"):
+            self.error = True
+        elif kind == "item.completed" and event["item"]["type"] == "agent_message":
+            text = event["item"]["text"]
+            if not isinstance(text, str) or self.completed:
+                raise ValueError("invalid message")
+            self.last_message = text
+            return text
+        elif kind == "turn.completed":
+            if self.completed:
+                raise ValueError("duplicate turn")
+            self.completed = True
+            self.result = self.last_message
+            usage = event.get("usage")
+            if usage:
+                counts = dict(
+                    input_tokens=usage.get("input_tokens"),
+                    output_tokens=usage.get("output_tokens"),
+                    cache_read_input_tokens=usage.get("cached_input_tokens"),
+                )
+                if any(n is not None and (type(n) is not int or n < 0) for n in counts.values()):
+                    raise ValueError("invalid usage")
+                self.usage = dict(
+                    **counts,
+                    cache_creation_input_tokens=None,
+                    source=self.source,
+                    total_cost_usd=None,
+                    cumulative=True,
+                    unit="tokens/USD",
+                )
+        return None
+
+
+AGENTS = {"mock": Mock, "claude": Claude, "codex": Codex, "deepseek": DeepSeek}

@@ -205,6 +205,10 @@ class Handle:
                 if block and index == len(parts) - 1:
                     continue
                 if line:
+                    # 真实 CLI 的诊断流可能带路径和凭据。依旧排空管道，只展示 Mock 的测试诊断。
+                    if stream == "stderr" and self.adapter.source != "test":
+                        line.clear()
+                        continue
                     try:
                         # stdout 按协议解析，stderr 只作诊断展示。parse 还会保存结果，即使没有可展示的文字。
                         text = (

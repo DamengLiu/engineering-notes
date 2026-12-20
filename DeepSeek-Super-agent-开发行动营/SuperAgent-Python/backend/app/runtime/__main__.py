@@ -4,7 +4,6 @@ import argparse
 import asyncio
 import json
 import logging
-import os
 
 from . import AGENTS, ENVIRONMENTS, Config, Request, Runtime
 from .workspace import temporary_workspace
@@ -18,15 +17,29 @@ async def main():
     parser.add_argument("--env", choices=ENVIRONMENTS)
     parser.add_argument("--scenario", default="success")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--agent", choices=AGENTS)
+    parser.add_argument("--goal", help="本次工作目标，非 Mock 执行需显式提供")
+    parser.add_argument("--model", help="覆盖本次 CLI 的默认模型")
     args = parser.parse_args()
     cfg = Config(**({"runtime_env": args.env} if args.env else {}))
+    if args.agent:
+        cfg.runtime_agent = args.agent
+    # 保留默认 Mock 演示。单靠环境变量不能意外触发真实请求。
+    if (
+        not args.check
+        and cfg.runtime_agent != "mock"
+        and (not args.agent or not args.goal or not args.goal.strip())
+    ):
+        parser.error("real CLI requires explicit --agent and --goal")
     root = cfg.runtime_root.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("workspace root unavailable")
     runtime = Runtime(cfg)
     with temporary_workspace(root, docker=cfg.runtime_env == "docker") as directory:
         # 这里模拟未来 Chat 服务提交的请求。临时目录仅供本次演示使用，退出 with 时自动清理。
-        req = Request("分析会员提醒规则", directory, scenario=args.scenario)
+        req = Request(
+            args.goal or "分析会员提醒规则", directory, scenario=args.scenario, model_id=args.model
+        )
         agent = AGENTS[cfg.runtime_agent]()
         plugin = ENVIRONMENTS[cfg.runtime_env]
         print(
@@ -34,20 +47,19 @@ async def main():
                 registered=list(ENVIRONMENTS),
                 agents=list(AGENTS),
                 selected=cfg.runtime_env,
-                windows_single_mock_only=(os.name == "nt" and cfg.runtime_env == "local"),
+                agent=cfg.runtime_agent,
                 external=plugin.external,
                 container=plugin.isolated,
-                operations=plugin.operations,
+                operations=tuple(
+                    op for op in plugin.operations if op != "resume" or op in agent.capabilities
+                ),
                 capabilities=agent.capabilities,
-                claude_configured=bool(cfg.runtime_claude),
             )
         )
         if args.check:
             await plugin(cfg, req.workspace, agent.command(req, cfg)).check()
             print("Selected configuration and dependencies OK. Login and model access untested.")
             return
-        if cfg.runtime_agent != "mock":
-            raise ValueError("demo accepts mock only")
         try:
             # 提交成功先拿到运行 ID，进程真正启动后才会收到 started。
             handle = await runtime.submit(req)
