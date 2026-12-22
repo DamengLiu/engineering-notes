@@ -224,6 +224,8 @@ npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173 --strictPort
 
 ## 第 06 讲　插件化运行时
 
+[学习笔记 · 从运行句柄到真实 Agent 实验](./06-插件化运行时%20Agent%20Runtime.md)
+
 <a id="start06"></a>
 
 <details>
@@ -306,7 +308,7 @@ uv run --directory backend pytest tests/test_runtime.py -v
 uv run --directory backend pytest -q -rs
 ```
 
-第 06 讲 Windows 本机记录为 13 项通过、1 项跳过。Docker Engine 未连接，**未验证 Docker**。复跑时以当前摘要和跳过原因为准。
+Windows 首次验收时 Docker Engine 未连接，13 项通过、1 项跳过。后续已单独跑通 Docker 集成测试（1 passed）。复跑时以当前摘要和跳过原因为准。
 
 #### 构建执行容器 · 可选
 
