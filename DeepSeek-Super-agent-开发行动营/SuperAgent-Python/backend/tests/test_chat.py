@@ -255,3 +255,22 @@ def test_usage_snapshot_and_cost():
         )
     assert (usage["input_tokens"], usage["output_tokens"]) == (1300, 220)
     assert (usage["cost"], usage["currency"], usage["cost_source"]) == (0.012, "USD", "cli")
+
+
+def test_local_choices(client, monkeypatch):
+    """只有开启本机入口后才能选真实 CLI，消息请求不能覆盖会话归属。"""
+    assert client.post(base, json={"cli": "codex"}).status_code == 422
+    monkeypatch.setattr(store.cfg, "chat_local_choices", True)
+    assert client.get(base).json()["data"]["choices"] == ["mock", "codex", "deepseek"]
+    for cli in ("codex", "deepseek", "mock"):
+        data = client.post(base, json={"cli": cli}).json()["data"]
+        sid = data["session_id"]
+        path = f"{base}/{sid}/messages"
+        assert client.get(path).json()["data"]["cli"] == cli
+        assert client.post(path, json={"cli": "other", "content": "x"}).status_code == 422
+        job = chat.Job(sid, "test")
+        store.reserve(job)
+        assert chat.runtime_for(job.cli).cfg.runtime_agent == cli
+        assert chat.runtime.cfg.runtime_agent == "mock"
+    assert client.post(base, json={"cli": "other"}).status_code == 422
+    assert client.post(base, json={"cli": "codex", "model": "other"}).status_code == 422

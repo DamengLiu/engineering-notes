@@ -5,6 +5,7 @@
 frontend/dist
 .env
 .git
+.codegraph
 workspaces
 **/.ruff_cache
 **/.uv-cache

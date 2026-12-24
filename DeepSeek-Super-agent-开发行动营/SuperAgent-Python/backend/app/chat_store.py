@@ -25,8 +25,24 @@ def identity():
     return s.c.owner == cfg.chat_owner
 
 
-def create() -> dict:
+def choices() -> list[str]:
+    """普通部署仍只允许默认 CLI。真实对话入口仅在本机明确开启。"""
+    if cfg.chat_local_choices and cfg.runtime_env == "local":
+        return ["mock", "codex", "deepseek"]
+    return [cfg.runtime_agent]
+
+
+def model_for(cli: str) -> str | None:
+    """固定模型名只属于默认适配器，其他 CLI 沿用各自的登录配置。"""
+    return cfg.chat_model if cli == cfg.runtime_agent else None
+
+
+def create(cli: str | None = None) -> dict:
     """只保存服务器生成的目录名，首轮运行时再创建目录。"""
+    if cli is None:
+        cli = cfg.runtime_agent
+    if cli not in choices():
+        raise HTTPException(422)
     stamp = now()
     item = dict(session_id=uuid4().hex, title="新聊天", created_at=stamp, updated_at=stamp)
     with engine.begin() as db:
@@ -36,11 +52,11 @@ def create() -> dict:
                 owner=cfg.chat_owner,
                 agent="superagent",
                 workspace=uuid4().hex,
-                cli=cfg.runtime_agent,
+                cli=cli,
                 environment=cfg.runtime_env,
             )
         )
-    return dict(**item, status="idle")
+    return dict(**item, status="idle", cli=cli)
 
 
 def owned(db, sid, lock=False):
@@ -54,13 +70,14 @@ def owned(db, sid, lock=False):
 
 def summary(row):
     error = row.blocked
-    if (row.cli, row.environment) != (cfg.runtime_agent, cfg.runtime_env) and not error:
+    if (row.cli not in choices() or row.environment != cfg.runtime_env) and not error:
         error = "configuration_changed"
     status = "blocked" if error else "running" if row.current_run else "idle"
     if row.session_id in failures:
         status = error = "save_failed"
     return dict(
         session_id=row.session_id,
+        cli=row.cli,
         title=row.title,
         updated_at=row.updated_at,
         status=status,
@@ -71,6 +88,7 @@ def summary(row):
 def listing() -> dict:
     with engine.connect() as db:
         return dict(
+            choices=choices(),
             sessions=[
                 summary(row)
                 for row in db.execute(
@@ -78,7 +96,7 @@ def listing() -> dict:
                     .where(identity())
                     .order_by(s.c.created_at.desc(), s.c.session_id.desc())
                 )
-            ]
+            ],
         )
 
 
@@ -107,6 +125,7 @@ def reserve(job):
         row = owned(db, sid, True)
         if summary(row)["status"] != "idle":
             raise HTTPException(409)
+        job.cli = row.cli
         job.ref = row.cli_session
         job.path = cfg.runtime_root / row.workspace
         stamp = datetime.now(UTC)
@@ -120,7 +139,7 @@ def reserve(job):
                     agent=row.agent,
                     cli=row.cli,
                     environment=row.environment,
-                    model=cfg.chat_model,
+                    model=model_for(row.cli),
                     workspace=row.workspace,
                 ),
             )
@@ -179,7 +198,6 @@ def finish(job, result):
         elif result.get("started") and (
             not ref
             or row.environment != "local"
-            or row.cli == "codex"
             or (row.cli == "mock" and not row.cli_session and result["status"] != "succeeded")
         ):
             block = "resume_unavailable"
@@ -200,7 +218,9 @@ def finish(job, result):
             .values(**state, content=job.text, truncated=job.cut)
         )
         db.execute(
-            u.insert().values(run_id=job.rid, cli=row.cli, model=cfg.chat_model, details=job.usage)
+            u.insert().values(
+                run_id=job.rid, cli=row.cli, model=model_for(row.cli), details=job.usage
+            )
         )
         db.execute(
             s.update()

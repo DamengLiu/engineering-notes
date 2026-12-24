@@ -451,3 +451,30 @@ button:disabled {
   background: #edebff;
   color: #5346ca;
 }
+.providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 14px 0;
+}
+.providers button {
+  background: #f2f0ff;
+  border: 1px solid #dad5fa;
+  color: #483ca5;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.providers button:hover {
+  background: #e3dffd;
+}
+.providers small {
+  width: 100%;
+  color: #646779;
+}
+.active-cli {
+  display: block;
+  color: #5140bb;
+  font-size: 13px;
+  margin-bottom: 8px;
+}

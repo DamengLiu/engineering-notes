@@ -16,6 +16,21 @@ from app.runtime import Runtime
 from app.runtime.protocol import Request as Goal
 
 runtime = Runtime(store.cfg)
+alternatives: dict[str, Runtime] = {}
+
+
+def runtime_for(cli: str) -> Runtime:
+    """每种 CLI 独享配置和句柄表，避免并发聊天时改写另一个任务的配置。"""
+    if cli == store.cfg.runtime_agent:
+        return runtime
+    if cli not in alternatives:
+        config = store.cfg.model_copy(
+            update={"runtime_agent": cli, "chat_model": store.model_for(cli)}
+        )
+        alternatives[cli] = Runtime(config)
+    return alternatives[cli]
+
+
 jobs = {}
 tasks = set()
 ready = False
@@ -34,7 +49,8 @@ async def lifespan(app):
     finally:
         for job in list(jobs.values()):
             job.stop()
-        await runtime.close()
+        await asyncio.gather(runtime.close(), *(other.close() for other in alternatives.values()))
+        alternatives.clear()
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
@@ -54,6 +70,10 @@ class Empty(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class NewSession(Empty):
+    cli: str | None = None
+
+
 class Prompt(Empty):
     content: str
 
@@ -63,8 +83,8 @@ def ok(request, data):
 
 
 @router.post("")
-def create(request: Request, body: Empty):
-    return ok(request, store.create())
+def create(request: Request, body: NewSession):
+    return ok(request, store.create(body.cli))
 
 
 @router.get("")
@@ -171,13 +191,15 @@ class Job:
             await call(self.path.mkdir, parents=True, exist_ok=True)
         if self.cancelled:
             return dict(status="cancelled")
-        cfg = store.cfg
+        selected = runtime_for(self.cli)
+        cfg = selected.cfg
         scenario = "slow" if cfg.runtime_agent == "mock" and self.content == "/slow" else "success"
-        self.handle = await runtime.submit(
+        self.handle = await selected.submit(
             Goal(
                 self.content,
                 self.path,
                 session=self.ref,
+                persist_session=True,
                 model_id=cfg.chat_model,
                 scenario=scenario,
                 request_id=self.rid,

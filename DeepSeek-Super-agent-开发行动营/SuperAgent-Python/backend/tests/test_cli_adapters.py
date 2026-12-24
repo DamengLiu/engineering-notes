@@ -151,3 +151,27 @@ def test_login_check(tmp_path, code, capsys):
     else:
         asyncio.run(check)
     assert "PRIVATE_AUTH_DETAIL" not in str(capsys.readouterr())
+
+
+def test_codex_chat_resume(tmp_path):
+    """只使用明确的线程 ID 恢复，禁止切换到其他线程或静默重开。"""
+    cfg = Config(runtime_env="local", runtime_codex=sys.executable)
+    first = Codex()
+    cmd = first.command(Request("one", tmp_path, persist_session=True), cfg)
+    assert "--ephemeral" not in cmd.argv and "read-only" in cmd.argv
+    thread = "019aaaab-1234-7000-8000-111111111111"
+    started = json.dumps({"type": "thread.started", "thread_id": thread}).encode()
+    assert first.parse(started) is None and first.session == thread
+
+    second = Codex()
+    req = Request("two", tmp_path, session=first.session)
+    resume = second.command(req, cfg)
+    assert resume.argv[-3:] == ("resume", thread, "-")
+    assert "read-only" in resume.argv and resume.stdin == b"two"
+    with pytest.raises(ValueError):
+        second.parse(started.replace(b"111111111111", b"222222222222"))
+    with pytest.raises(ValueError):
+        second.parse(b'{"type":"turn.completed"}')
+    second.parse(started)
+    second.parse(b'{"type":"turn.completed","usage":{"cache_write_input_tokens":3}}')
+    assert second.session == thread and second.usage["cache_creation_input_tokens"] == 3

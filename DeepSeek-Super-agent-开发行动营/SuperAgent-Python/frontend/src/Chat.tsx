@@ -3,7 +3,13 @@ import { events } from './stream';
 import { ServiceStatus } from './ServiceStatus';
 
 const base = '/api/v1/chat/sessions';
-type Session = { session_id: string; title: string; status: string; error?: string };
+const names: Record<string, string> = {
+  mock: 'Mock',
+  codex: 'Codex',
+  deepseek: 'DeepSeek',
+  claude: 'Claude',
+};
+type Session = { cli: string; session_id: string; title: string; status: string; error?: string };
 type Message = {
   message_id: string;
   role: string;
@@ -34,16 +40,23 @@ const states: Record<string, string> = {
   timed_out: '已超时',
   failed: '执行失败',
 };
-async function request(path = '', post = false) {
+async function request(path = '', post = false, body: object = {}) {
   const response = await fetch(
     base + path,
-    post ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' } : {},
+    post
+      ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      : {},
   );
   if (!response.ok) throw Error();
   return (await response.json()).data;
 }
 
 export function Chat() {
+  const [choices, setChoices] = useState<string[]>([]);
   const [list, setList] = useState<Session[]>([]);
   const [id, setId] = useState('');
   const [error, setError] = useState('');
@@ -53,8 +66,9 @@ export function Chat() {
     // 多次加载可能乱序返回，只采用最后发起的那次请求，避免旧列表覆盖新会话。
     const n = ++version.current;
     try {
-      const { sessions } = await request();
+      const { sessions, choices } = await request();
       if (n !== version.current) return;
+      setChoices(choices);
       setList(sessions);
       if (select)
         setId(
@@ -74,11 +88,11 @@ export function Chat() {
   useEffect(() => {
     if (id) sessionStorage.setItem('chat', id);
   }, [id]);
-  async function create() {
+  async function create(cli: string) {
     ++version.current;
     setBusy(true);
     try {
-      const session = await request('', true);
+      const session = await request('', true, { cli });
       setList((previous) => [session, ...previous]);
       setId(session.session_id);
       await load();
@@ -100,14 +114,27 @@ export function Chat() {
           {!list.length && <option value="">暂无会话</option>}
           {list.map((s) => (
             <option value={s.session_id} key={s.session_id}>
-              {s.title} {s.status === 'running' ? '· 进行中' : ''}
+              【{names[s.cli] ?? s.cli}】{s.title} {s.status === 'running' ? '· 进行中' : ''}
             </option>
           ))}
         </select>
-        <button disabled={busy} onClick={create}>
-          ＋ 新建聊天
-        </button>
+        {choices.length === 1 && (
+          <button disabled={busy} onClick={() => create(choices[0])}>
+            ＋ 新建聊天
+          </button>
+        )}
       </div>
+      {choices.length > 1 && (
+        <div className="providers">
+          <strong>新建聊天</strong>
+          {choices.map((cli) => (
+            <button disabled={busy} key={cli} onClick={() => create(cli)}>
+              ＋ {names[cli]}
+            </button>
+          ))}
+          <small>切换模型会新建独立会话。Codex 和 DeepSeek 会消耗真实额度。</small>
+        </div>
+      )}
       {error && (
         <p role="alert">
           {error} <button onClick={() => load(!id)}>重试</button>
@@ -273,6 +300,9 @@ function Conversation({ id, reload, busy }: { busy: boolean; id: string; reload:
                   ? '运行中，刷新查看结果'
                   : '')}
         </div>
+        {history?.cli && (
+          <strong className="active-cli">当前 · {names[history.cli] ?? history.cli}</strong>
+        )}
         <textarea
           aria-label="工作目标"
           placeholder={id ? '和 SuperAgent 说说，你想完成什么工作？' : '请先新建聊天'}

@@ -18,6 +18,7 @@ class Config(Settings):
     """从项目配置读取插件选择、超时和输出预算。PositiveInt 等字段在创建配置时检查取值。"""
 
     model_config = {"allow_inf_nan": False, "validate_assignment": True}
+    chat_local_choices: bool = False
     chat_owner: str = "local"
     chat_model: str | None = None
     chat_input: PositiveInt = 32768
@@ -48,6 +49,8 @@ class Request:
     context_materials: tuple[str, ...] = ()
     scenario: str = "success"
     request_id: str | None = None
+    # Chat 明确要求保留 CLI 线程，独立运行的 06 演示仍默认使用临时线程。
+    persist_session: bool = False
 
 
 @dataclass(frozen=True)
@@ -214,19 +217,22 @@ class Codex(Protocol):
     """将 codex exec 的逐行 JSON 转换成 Runtime 事件；每次提交启动独立的一轮。"""
 
     source = "codex.turn"
-    capabilities = ("model", "usage")
+    capabilities = ("model", "resume", "usage")
+    expected_session: str | None = None
+    persistent = False
     last_message = None
     completed = False
 
     def command(self, req: Request, cfg: Config) -> Command:
-        """目标通过标准输入传递，临时只读会话不提供恢复功能。"""
-        if cfg.runtime_env != "local" or req.scenario != "success" or req.session is not None:
-            raise ValueError("Codex requires a new local run")
+        """保留只读限制，续聊只按明确的线程 ID 恢复，避免串到最近的其他会话。"""
+        if cfg.runtime_env != "local" or req.scenario != "success":
+            raise ValueError("Codex requires local execution")
+        self.persistent = req.persist_session or req.session is not None
+        self.expected_session = str(UUID(req.session)) if req.session is not None else None
         args = [
             _cli(cfg.runtime_codex, "codex"),
             "exec",
             "--json",
-            "--ephemeral",
             "--sandbox",
             "read-only",
         ]
@@ -234,13 +240,25 @@ class Codex(Protocol):
             if not req.model_id.strip() or req.model_id.startswith("-"):
                 raise ValueError("invalid model")
             args.extend(["--model", req.model_id])
+        if self.expected_session:
+            args.extend(["resume", self.expected_session])
+        elif not self.persistent:
+            args.append("--ephemeral")
         return Command((*args, "-"), req.goal.encode(), False)
 
     def parse(self, raw: bytes) -> str | None:
         """只展示助手消息。等整轮完成才确认最后一条消息，防止把中途进度当作成功结果。"""
         event = json.loads(raw.decode("utf8"))
         kind = event["type"]
-        if kind in ("turn.failed", "error"):
+        if kind == "thread.started" and self.persistent:
+            thread = event.get("thread_id")
+            if not isinstance(thread, str) or self.session is not None:
+                raise ValueError("invalid Codex thread")
+            thread = str(UUID(thread))
+            if self.expected_session and thread != self.expected_session:
+                raise ValueError("Codex thread mismatch")
+            self.session = thread
+        elif kind in ("turn.failed", "error"):
             self.error = True
         elif kind == "item.completed" and event["item"]["type"] == "agent_message":
             text = event["item"]["text"]
@@ -249,8 +267,8 @@ class Codex(Protocol):
             self.last_message = text
             return text
         elif kind == "turn.completed":
-            if self.completed:
-                raise ValueError("duplicate turn")
+            if self.completed or (self.expected_session and not self.session):
+                raise ValueError("duplicate or unconfirmed Codex turn")
             self.completed = True
             self.result = self.last_message
             usage = event.get("usage")
@@ -259,12 +277,12 @@ class Codex(Protocol):
                     input_tokens=usage.get("input_tokens"),
                     output_tokens=usage.get("output_tokens"),
                     cache_read_input_tokens=usage.get("cached_input_tokens"),
+                    cache_creation_input_tokens=usage.get("cache_write_input_tokens"),
                 )
                 if any(n is not None and (type(n) is not int or n < 0) for n in counts.values()):
                     raise ValueError("invalid usage")
                 self.usage = dict(
                     **counts,
-                    cache_creation_input_tokens=None,
                     source=self.source,
                     total_cost_usd=None,
                     cumulative=True,
