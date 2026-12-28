@@ -55,7 +55,8 @@ async function request(path = '', post = false, body: object = {}) {
   return (await response.json()).data;
 }
 
-export function Chat() {
+type Transfer = { onTask: (goal: string, id: string) => void };
+export function Chat({ onTask }: Transfer) {
   const [choices, setChoices] = useState<string[]>([]);
   const [list, setList] = useState<Session[]>([]);
   const [id, setId] = useState('');
@@ -140,11 +141,16 @@ export function Chat() {
           {error} <button onClick={() => load(!id)}>重试</button>
         </p>
       )}
-      <Conversation busy={busy} key={id} id={id} reload={() => load()} />
+      <Conversation onTask={onTask} busy={busy} key={id} id={id} reload={() => load()} />
     </main>
   );
 }
-function Conversation({ id, reload, busy }: { busy: boolean; id: string; reload: () => void }) {
+function Conversation({
+  id,
+  reload,
+  busy,
+  onTask,
+}: Transfer & { busy: boolean; id: string; reload: () => void }) {
   const path = '/' + id + '/messages';
   const [history, setHistory] = useState<History>();
   const [draft, setDraft] = useState('');
@@ -332,7 +338,12 @@ function Conversation({ id, reload, busy }: { busy: boolean; id: string; reload:
           )}
         </div>
       </div>
-      <p className="disclaimer">资料与任务功能将在后续课程接入</p>
+      <p className="disclaimer">
+        <button disabled={busy || !id || !!phase} onClick={() => onTask(draft, id)}>
+          用草稿创建任务
+        </button>{' '}
+        仅预填目标，确认后执行
+      </p>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { Chat } from './Chat';
 
-export function Workbench() {
+export function Workbench({ onTask }: { onTask: (goal: string, id: string) => void }) {
   return (
     <div className="layout">
       <aside className="agents">
@@ -17,7 +17,7 @@ export function Workbench() {
         <p className="muted side-note">Agent 选择将在后续接入</p>
       </aside>
 
-      <Chat />
+      <Chat onTask={onTask} />
 
       <aside className="info">
         <div className="profile">
@@ -33,7 +33,7 @@ export function Workbench() {
         </div>
         <div className="info-section">
           <h2>最近任务</h2>
-          <p>暂无任务</p>
+          <p>请在顶部「任务」查看进度</p>
         </div>
         <div className="info-section">
           <h2>工作成果</h2>

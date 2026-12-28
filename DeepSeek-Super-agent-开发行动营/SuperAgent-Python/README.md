@@ -1,4 +1,4 @@
-# SuperAgent Python · 第 07 课
+# SuperAgent Python · 第 08 课
 
 工作台支持新建会话、流式展示、停止和查询历史。默认使用 06 的 Mock CLI 子进程和 Local。仅用于受信任的本地教学环境，固定身份 `CHAT_OWNER=local` 和固定 Agent `superagent`。同一个数据库的每个教学身份只运行一个后端进程，避免另一个实例把正在执行的任务判成中断。
 
@@ -23,7 +23,7 @@ docker compose exec backend alembic upgrade head
 docker compose exec backend alembic current
 ```
 
-确认版本为 0002，打开 [工作台](http://localhost:8080)。先等迁移完成再发消息。Nginx 将 /api 转发到后端，关闭响应缓冲，读取超时 180 秒。Compose 默认只传数据库和日志配置。Local 在后端容器内执行，容器重建后工作目录和内存引用可能丢失。MySQL 历史保存在数据卷。
+确认版本为 0003，打开 [工作台](http://localhost:8080)。先等迁移完成再发消息。Nginx 将 /api 转发到后端，关闭响应缓冲，读取超时 180 秒。Compose 在后端容器内运行 Local，工作区使用 agent_workspaces 卷。升级前如旧容器中有重要文件，请先备份 /app/workspaces。重建容器会丢失内存引用。MySQL 历史保存在数据卷。
 
 ### 本机开发
 
@@ -38,6 +38,31 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 另开终端进入 frontend，执行 `npm ci` 和 `npm run dev`，打开 [Vite 工作台](http://localhost:5173)。Vite 将 /api 转发到本机 8000。默认数据库端口 3307。
+
+## 第 08 讲 · 任务调度与 Watchdog
+
+只运行一个后端实例、一个进程，禁止多副本、多个 Uvicorn worker 或同时运行本机和 Compose 后端。已有 07 数据库按上文执行 `alembic upgrade head`，新增 [0003 的五张表](backend/migrations/versions/0003_tasks.py)。Windows 的 `start-chat.cmd` 会构建前端、执行迁移，使用独立身份 local-web-8090。聊天里临时切换模型不会改变任务 CLI。不要在不同部署间共用同一身份而切换工作区。
+
+### 十分钟验证
+
+1. 打开「任务 → 新建任务」，目标填“把会员门槛改为含 100 分”，选择会员功能，验收写“提供代码、变更说明和检查记录”。点击确认后切回工作台，再从任务列表打开。应看到 started、输出、finished、Mock 测试用量和三个下载链接。Mock 只生成固定示例，测试记录只核对表达式。
+2. 选择内容资料，创建开放日草稿。对照 draft.md 和 sources.md 的 S01、S02，选择接受或要求修改。执行成功仍待审阅。返工创建新 ID、关联旧任务，工作区重新准备。聊天里也能用草稿预填目标，确认后才创建，历史消息不会随任务发送。
+3. 在独立测试环境设 `TASK_CONCURRENCY=1`、`TASK_WATCH=1`、`TASK_IDLE=3`、`RUNTIME_TIMEOUT=15` 后重启。用目标 `/slow` 占住名额，第二项可在排队时取消。第一项无输出只提醒一次，点停止后等待确认。另建一次不停止应得到 failed / timed_out。用 `/fail` 验证非零退出。默认总超时与静默阈值同为 120 秒，因此默认通常先超时。
+4. 在 backend 运行 `uv run pytest -q tests/test_tasks.py`，临时 SQLite 覆盖写入故障、未领取和已领取重启、延迟句柄等情况，避免强杀本机进程。
+
+### 跟踪执行
+
+从 [Tasks.tsx](frontend/src/Tasks.tsx) 到 [tasks.py](backend/app/tasks.py) 的 enqueue。POST /api/v1/tasks 只提交 queued。随后 [Scheduler.dispatch](backend/app/scheduler.py) 调用 [claim](backend/app/task_store.py)，条件更新和唯一运行记录同时提交。Worker 调用第六讲 Runtime，独占事件流。任务页每 3 秒查询详情、增量事件和文件，离开或隐藏页面会暂停查询，后台继续执行。创建响应丢失时先刷新列表核对，重发会新建任务。
+
+接口沿用课程的 /api/v1/tasks、详情、events、cancel、artifacts、文件 content、review 及 /api/v1/input-templates。事件分页默认 50、最大 100，next_cursor 为空表示本页已到末尾，额外提供 resume_cursor 供下次轮询。详情增加清理确认和运行配置。用量沿用聊天字段，最终累计快照不重复相加，缓存单列，未知值为 null。取消排队没有 Run，不能审阅。
+
+### 配置和故障恢复
+
+本机改项目 .env 后重启。Compose 已传入上述四个演示变量，其余需在 backend.environment 显式传入。默认每 5 秒扫描（TASK_SCAN），并发 2，Watchdog 每 30 秒巡检，静默超过 120 秒提醒，提交句柄期限 TASK_START_TIMEOUT 为 30 秒。运行时沿用 RUNTIME_AGENT、RUNTIME_ENV、CHAT_MODEL 和第六讲的工具权限。默认 mock + local，真实适配器的只读限制仍然有效，可能没有文件。Docker 插件需重建含新版 mock.py 的第六讲镜像并确认挂载权限。
+
+TASK_TEMPLATE_ROOT 默认 backend/templates，部署时提供只读目录，仅复制白名单中的 member/member.py 或 article/sources.md，总上限 TASK_TEMPLATE_BYTES 为 10485760 字节。结果只登记 results 直接子文件，TASK_FILES 默认 20，TASK_FILE_BYTES 默认 5242880。TASK_OUTPUT 默认 1048576 字节，分别限制保存的输出和结果。文件按附件下载，请检查内容后使用。Local 仅用于受信任教学，目录和文本脱敏无法替代沙箱，勿提交凭据或敏感文件。
+
+最终写入失败会暂停新领取，默认每 2 秒重试一次、最多 3 次（TASK_RETRY_DELAY、TASK_RETRIES）。恢复写入后记 interrupted，确认清理后才继续。重试耗尽或清理未确认时检查日志中的 Run ID、task_runs 的 workspace、resource 和数据库连接。Windows 可通过 Get-Process 核对进程与启动时间，Linux 用 ps，容器用 docker ps 和 docker inspect 核对挂载。先确认归属和外部操作，再人工处置并重启。服务重启会把旧运行记为 service_interrupted，不接管旧 CLI、不自动重跑，未领取任务继续排队。中断标记不能证明旧进程已经退出。
 
 ## 亲手验证
 
