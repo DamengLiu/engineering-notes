@@ -4,6 +4,7 @@ import json
 import sys
 import time
 import uuid
+from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf8", line_buffering=True)
 # 首行是完整请求。慢任务保留输入管道，便于 Windows 通过关闭管道通知它退出。
@@ -32,6 +33,27 @@ if mode == "flood":
     for i in range(512):
         emit("text", text=str(i) + "x" * 4096)
         print(str(i) + "y" * 4096, file=sys.stderr)
+# 只有任务请求才生成示范交付物。聊天和第六讲命令行不会写入这些文件。
+if req.get("task_delivery") and mode == "success":
+    folder = Path("results")
+    folder.mkdir()
+    if Path("member.py").is_file():
+        code = Path("member.py").read_text("utf8").replace("> 100", ">= 100")
+        (folder / "member.py").write_text(code, "utf8")
+        (folder / "changes.md").write_text("Mock 示例：100 分也满足会员门槛。", "utf8")
+        # 用固定输入核对生成文本，不执行模板中的任意代码。
+        matched = "return points >= 100" in code
+        (folder / "test.md").write_text(
+            f"静态检查门槛表达式匹配：{matched}。未执行单元测试。", "utf8"
+        )
+    elif Path("sources.md").is_file():
+        sources = Path("sources.md").read_text("utf8")
+        (folder / "draft.md").write_text(
+            "# Mock 开放日草稿\n每周三开放 [S01]，请提前一天预约 [S02]。", "utf8"
+        )
+        (folder / "sources.md").write_text(sources, "utf8")
+    else:
+        (folder / "result.md").write_text("Mock 示例交付", "utf8")
 emit("text", text=req["goal"])
 emit(
     "result",

@@ -25,7 +25,13 @@ services:
       DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
       DB_USER: ${DB_USER:?Set DB_USER in .env}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      TASK_CONCURRENCY: ${TASK_CONCURRENCY:-2}
+      RUNTIME_TIMEOUT: ${RUNTIME_TIMEOUT:-120}
+      TASK_IDLE: ${TASK_IDLE:-120}
+      TASK_WATCH: ${TASK_WATCH:-30}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - agent_workspaces:/app/workspaces
     depends_on:
       mysql:
         condition: service_healthy
@@ -38,4 +44,5 @@ services:
     depends_on:
       - backend
 volumes:
+  agent_workspaces:
   mysql_data:

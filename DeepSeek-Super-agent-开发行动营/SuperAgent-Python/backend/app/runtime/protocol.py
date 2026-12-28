@@ -18,6 +18,18 @@ class Config(Settings):
     """从项目配置读取插件选择、超时和输出预算。PositiveInt 等字段在创建配置时检查取值。"""
 
     model_config = {"allow_inf_nan": False, "validate_assignment": True}
+    task_concurrency: PositiveInt = 2
+    task_scan: PositiveFloat = 5
+    task_watch: PositiveFloat = 30
+    task_idle: PositiveFloat = 120
+    task_output: PositiveInt = 1048576
+    task_template_root: Path = ROOT / "backend" / "templates"
+    task_template_bytes: PositiveInt = 10485760
+    task_file_bytes: PositiveInt = 5242880
+    task_files: PositiveInt = 20
+    task_retries: PositiveInt = 3
+    task_retry_delay: PositiveFloat = 2
+    task_start_timeout: PositiveFloat = 30
     chat_local_choices: bool = False
     chat_owner: str = "local"
     chat_model: str | None = None
@@ -51,6 +63,7 @@ class Request:
     request_id: str | None = None
     # Chat 明确要求保留 CLI 线程，独立运行的 06 演示仍默认使用临时线程。
     persist_session: bool = False
+    task_delivery: bool = False
 
 
 @dataclass(frozen=True)
@@ -134,7 +147,12 @@ class Mock(Protocol):
         argv = (sys.executable, "-I", str(Path(__file__).with_name("mock.py")))
         if cfg.runtime_env == "docker":
             argv = ("/usr/local/bin/python", "-I", "/opt/mock.py")
-        data = dict(goal=req.goal, scenario=req.scenario, session=req.session)
+        data = dict(
+            goal=req.goal,
+            scenario=req.scenario,
+            session=req.session,
+            task_delivery=req.task_delivery,
+        )
         return Command(argv, json.dumps(data).encode() + b"\n", True)
 
 

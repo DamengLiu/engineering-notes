@@ -9,6 +9,7 @@ import json
 import logging
 import sys
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -20,14 +21,31 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app.chat import lifespan, router
+from app.chat import lifespan as chat_lifespan
+from app.chat import router
 from app.core.config import settings
 from app.db.database import engine
+from app.scheduler import Scheduler
+from app.tasks import router as task_router
+
+
+@asynccontextmanager
+async def lifespan(app):
+    """两个入口分开管理句柄，避免关闭聊天影响任务。"""
+    async with chat_lifespan(app):
+        scheduler = app.state.scheduler = Scheduler()
+        scheduler.start()
+        try:
+            yield
+        finally:
+            await scheduler.close()
+
 
 # uvicorn app.main:app 会导入 app/main.py，取出下面的 app 对象。
 # 导入时执行装饰器注册路由，收到匹配的请求时才调用对应函数。
 app = FastAPI(title="SuperAgent API", lifespan=lifespan)
 app.include_router(router)
+app.include_router(task_router)
 
 
 @app.exception_handler(SQLAlchemyError)
