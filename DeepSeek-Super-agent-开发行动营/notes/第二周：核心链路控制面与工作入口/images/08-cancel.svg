@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="190" viewBox="0 0 760 190">
+<defs><marker id="end" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#a2b7ce"/></marker></defs>
+<rect width="760" height="190" rx="12" fill="#18232f"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" text-anchor="middle">
+<text x="85" y="29" fill="#acd4ff" font-size="16">时刻</text>
+<text x="315" y="29" fill="#acd4ff" font-size="16">Worker</text>
+<text x="619" y="29" fill="#acd4ff" font-size="16">停止请求</text>
+<path d="M22 42H738 M146 12V178 M490 12V178" stroke="#425468"/>
+<text x="85" y="72" fill="#eef4ff" font-size="16">第 0 秒</text>
+<text x="85" y="120" fill="#eef4ff" font-size="16">第 2 秒</text>
+<text x="85" y="168" fill="#eef4ff" font-size="16">第 3 秒</text>
+<text x="315" y="72" fill="#eef4ff" font-size="16">提交任务，等待句柄</text>
+<text x="315" y="120" fill="#eef4ff" font-size="16">仍在等待，无法调用 cancel</text>
+<text x="315" y="168" fill="#87e4d0" font-size="16">收到句柄，立即调用 cancel</text>
+<text x="619" y="72" fill="#a4b6c9" font-size="16">尚未请求</text>
+<text x="619" y="120" fill="#ffd28c" font-size="16">用户点击停止，记下原因</text>
+<text x="619" y="168" fill="#87e4d0" font-size="16">读到已登记的原因</text>
+<path d="M619 129V147" stroke="#a2b7ce" stroke-width="1.7" fill="none" marker-end="url(#end)"/>
+<path d="M540 162H443" stroke="#a2b7ce" stroke-width="1.7" fill="none" marker-end="url(#end)"/>
+<path d="M315 80V96" stroke="#a2b7ce" stroke-width="1.7" fill="none" marker-end="url(#end)"/>
+<path d="M315 128V144" stroke="#a2b7ce" stroke-width="1.7" fill="none" marker-end="url(#end)"/>
+</g></svg>

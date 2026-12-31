@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="190" viewBox="0 0 760 190">
+<defs><marker id="end" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#a2b7ce"/></marker></defs>
+<rect width="760" height="190" rx="12" fill="#18232f"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" text-anchor="middle">
+<rect x="16" y="63" width="142" height="62" rx="8" fill="#233546" stroke="#acd4ff"/><text x="87" y="88" fill="#acd4ff" font-size="17">queued</text><text x="87" y="111" fill="#eff5ff" font-size="14">只有工作单</text>
+<rect x="195" y="63" width="205" height="62" rx="8" fill="#233546" stroke="#87e4d0"/><text x="297.5" y="88" fill="#87e4d0" font-size="17">领取事务</text><text x="297.5" y="111" fill="#eff5ff" font-size="14">改为 running 并创建 Run</text>
+<path d="M158 94H192" stroke="#a2b7ce" stroke-width="1.7" fill="none" marker-end="url(#end)"/>
+<path d="M400 94H430V48H537" stroke="#a2b7ce" stroke-width="1.7" fill="none" marker-end="url(#end)"/>
+<path d="M430 94V140H537" stroke="#a2b7ce" stroke-width="1.7" fill="none" marker-end="url(#end)"/>
+<text x="483" y="37" fill="#87e4d0" font-size="16">提交</text>
+<text x="483" y="129" fill="#ffd28c" font-size="16">回滚</text>
+<rect x="541" y="17" width="201" height="62" rx="8" fill="#233546" stroke="#87e4d0"/><text x="641.5" y="42" fill="#87e4d0" font-size="17">running</text><text x="641.5" y="65" fill="#eff5ff" font-size="14">可以提交给 Runtime</text>
+<rect x="541" y="109" width="201" height="62" rx="8" fill="#233546" stroke="#ffd28c"/><text x="641.5" y="134" fill="#ffd28c" font-size="17">queued</text><text x="641.5" y="157" fill="#eff5ff" font-size="14">本次不启动，等待再领</text>
+</g></svg>
