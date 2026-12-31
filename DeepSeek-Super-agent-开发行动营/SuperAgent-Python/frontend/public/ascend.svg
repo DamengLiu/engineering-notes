@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 96">
+<defs>
+<linearGradient id="wing" x2=".9" y2="1"><stop stop-color="#48edff"/><stop offset=".55" stop-color="#008dff"/><stop offset="1" stop-color="#1534fa"/></linearGradient>
+<linearGradient id="flight" x1="0" y1=".4" x2=".95" y2=".63"><stop stop-color="#b5efff"/><stop offset=".43" stop-color="#298dff"/><stop offset=".76" stop-color="#0527ef"/><stop offset="1" stop-color="#2960ff"/></linearGradient>
+<linearGradient id="sun" x2=".5" y2="1"><stop stop-color="#ff9177"/><stop offset="1" stop-color="#ff474b"/></linearGradient>
+</defs>
+<circle cx="73" cy="19" r="7.6" fill="url(#sun)"/>
+<path fill="url(#wing)" d="M6 2C24 20 50 17 72 33 35 41 17 31 6 2Z"/>
+<path fill="url(#flight)" d="M1 36C32 52 78 47 98 17 86 56 47 67 20 94 35 72 56 58 52 48 48 38 20 60 1 36Z"/>
+</svg>

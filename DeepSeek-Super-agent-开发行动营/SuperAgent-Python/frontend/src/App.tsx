@@ -1,3 +1,4 @@
+import { AgentMark } from './AgentMark';
 import { useState } from 'react';
 import { Layers, MessagesSquare, ListChecks, FolderOpen, Settings2 } from 'lucide-react';
 import { Tasks } from './Tasks';
@@ -13,7 +14,8 @@ export function App() {
     <>
       <header className="topbar">
         <div className="brand">
-          <span className="mark">✦</span>SuperAgent
+          <AgentMark />
+          SuperAgent
         </div>
         <nav aria-label="主导航">
           {(Object.keys(pages) as Page[]).map((p) => {

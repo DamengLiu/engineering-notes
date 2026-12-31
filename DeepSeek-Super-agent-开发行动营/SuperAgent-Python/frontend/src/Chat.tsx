@@ -1,3 +1,4 @@
+import { AgentMark, ModelIcon, ModelPicker } from './AgentMark';
 import {
   PanelLeft,
   SquarePen,
@@ -7,9 +8,7 @@ import {
   ArrowUp,
   Square,
   ListPlus,
-  ChevronDown,
   MessageSquare,
-  Cpu,
 } from 'lucide-react';
 import { Drawer, api, type Transfer } from './TaskForm';
 import { Answer, CopyButton } from './Answer';
@@ -138,7 +137,8 @@ export function Chat({ onTask, openTask }: Props) {
   useEffect(() => {
     if (id) sessionStorage.setItem('chat', id);
   }, [id]);
-  async function create(cli: string) {
+  const [carry, setCarry] = useState({ id: '', text: '' });
+  async function create(cli: string, text = '') {
     ++version.current;
     showMenu(false);
     if (window.innerWidth <= 760) toggle(true);
@@ -147,6 +147,7 @@ export function Chat({ onTask, openTask }: Props) {
     try {
       const session = await request('', true, { cli });
       setList((previous) => [session, ...previous]);
+      setCarry({ id: session.session_id, text });
       setId(session.session_id);
       await load();
     } catch {
@@ -258,6 +259,9 @@ export function Chat({ onTask, openTask }: Props) {
           onTask={onTask}
           start={start}
           choices={choices}
+          switchModel={create}
+          initialDraft={carry.id === id ? carry.text : ''}
+          clearCarry={() => setCarry({ id: '', text: '' })}
         />
       </main>
       {menu && (
@@ -266,9 +270,15 @@ export function Chat({ onTask, openTask }: Props) {
             <p>选择模型将新建独立会话。真实模型会消耗额度。</p>
             {choices.map((cli) => (
               <button className="model" key={cli} onClick={() => create(cli)}>
-                <Cpu />
+                <ModelIcon cli={cli} />
                 {names[cli] || cli}
-                <small>{cli === 'mock' ? '本地模拟' : '真实模型'}</small>
+                <small>
+                  {cli === 'mock'
+                    ? '本地模拟'
+                    : cli === 'deepseek'
+                      ? 'Claude Code · DeepSeek'
+                      : 'Codex CLI'}
+                </small>
               </button>
             ))}
           </div>
@@ -311,6 +321,9 @@ function Conversation({
   onTask,
   start,
   choices,
+  switchModel,
+  initialDraft,
+  clearCarry,
 }: {
   id: string;
   reload: () => void;
@@ -318,10 +331,16 @@ function Conversation({
   onTask: Props['onTask'];
   start: () => void;
   choices: string[];
+  switchModel: (cli: string, text: string) => void;
+  initialDraft: string;
+  clearCarry: () => void;
 }) {
   const path = '/' + id + '/messages';
   const [history, setHistory] = useState<History>();
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(initialDraft);
+  useEffect(() => {
+    if (initialDraft) clearCarry();
+  }, [initialDraft]);
   const [notice, setNotice] = useState('');
   const [phase, setPhase] = useState('');
   const [pending, setPending] = useState('');
@@ -461,7 +480,9 @@ function Conversation({
       <div className="scroll thread">
         {!messages.length && !pending ? (
           <div className="welcome">
-            <div className="hero">✦</div>
+            <div className="hero">
+              <AgentMark />
+            </div>
             <h1>今天，想完成什么工作？</h1>
             <p>
               {id
@@ -503,7 +524,8 @@ function Conversation({
                   ) : (
                     <>
                       <strong className="by">
-                        <span>✦</span>SuperAgent
+                        <AgentMark />
+                        SuperAgent
                       </strong>
                       <Answer text={m.content} />
                     </>
@@ -541,7 +563,8 @@ function Conversation({
                 </article>
                 <article className="assistant">
                   <strong className="by">
-                    <span>✦</span>SuperAgent
+                    <AgentMark active />
+                    SuperAgent
                   </strong>
                   <Answer text={reply} />
                   {cut && '回复已截断'}
@@ -574,15 +597,13 @@ function Conversation({
             <div className="row">
               <div className="inline">
                 {history && (
-                  <button
-                    disabled={choices.length < 2 || !!phase}
-                    title="切换模型会新建聊天"
-                    onClick={start}
-                  >
-                    <Cpu />
-                    {names[history.cli] || history.cli}
-                    {choices.length > 1 && <ChevronDown />}
-                  </button>
+                  <ModelPicker
+                    cli={history.cli}
+                    choices={choices}
+                    names={names}
+                    disabled={busy || running || !!phase}
+                    select={(cli) => switchModel(cli, draft)}
+                  />
                 )}
                 <button
                   aria-label="刷新历史"

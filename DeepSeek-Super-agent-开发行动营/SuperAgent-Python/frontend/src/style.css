@@ -11,9 +11,9 @@
   --ink: #202339;
   --sub: #687086;
   --line: #e6e7ef;
-  --soft: #f7f8fc;
-  --accent: #5946cf;
-  --wash: #eeebff;
+  --soft: #f7f9fd;
+  --accent: #245bff;
+  --wash: #e9f0ff;
   --bar: 62px;
 }
 body,
@@ -77,7 +77,7 @@ button:disabled {
   opacity: 0.52;
 }
 :focus-visible {
-  outline: 2px solid #8374eb;
+  outline: 2px solid #5390ff;
   outline-offset: 2px;
 }
 svg {
@@ -94,10 +94,10 @@ svg {
 .primary {
   background: var(--accent);
   color: white;
-  box-shadow: 0 2px 4px #3d27a417;
+  box-shadow: 0 2px 4px #1747bc17;
 }
 .primary:hover:enabled {
-  background: #4938b7;
+  background: #174bcb;
   color: white;
 }
 .outline {
@@ -151,16 +151,17 @@ dialog header,
   font-weight: 720;
   letter-spacing: -0.55px;
 }
-.mark,
-.hero {
-  display: grid;
-  place-items: center;
-  color: white;
-  background: linear-gradient(140deg, #9988ff, #5741ca 80%);
-  width: 31px;
-  height: 31px;
-  border-radius: 10px;
-  font-size: 22px;
+.brand .agent-mark {
+  width: 34px;
+  height: 34px;
+}
+.hero .agent-mark {
+  width: 100%;
+  height: 100%;
+}
+article .agent-mark {
+  width: 20px;
+  height: 20px;
 }
 nav,
 nav button {
@@ -238,7 +239,7 @@ nav button[aria-current]:after {
   color: var(--ink);
 }
 .search:focus-within {
-  border-color: #9987eb;
+  border-color: #80a4ed;
 }
 .session,
 .model {
@@ -291,7 +292,7 @@ nav button[aria-current]:after {
 }
 .dot.running,
 .dot.pending {
-  background: #7861eb;
+  background: #4277ff;
 }
 .dot.queued,
 .dot.changes_requested {
@@ -348,7 +349,7 @@ nav button[aria-current]:after {
   height: 52px;
   border-radius: 17px;
   font-size: 36px;
-  box-shadow: 0 9px 26px #513cd12b;
+  filter: drop-shadow(0 6px 9px #245bff26);
   margin-bottom: 6px;
 }
 .prompts,
@@ -380,7 +381,7 @@ article {
   padding: 11px 18px;
   border-radius: 19px 19px 5px 19px;
   white-space: pre-wrap;
-  background: #efedff;
+  background: #edf3ff;
   color: #2b2357;
 }
 .by {
@@ -433,7 +434,7 @@ summary {
 }
 .answer blockquote {
   margin-left: 0;
-  border-left: 3px solid #cec5ff;
+  border-left: 3px solid #bdd3ff;
   padding-left: 16px;
   color: var(--sub);
 }
@@ -493,8 +494,8 @@ code {
   padding: 14px;
 }
 .composer:focus-within {
-  border-color: #afa3f6;
-  box-shadow: 0 3px 22px #4434bf14;
+  border-color: #a4c1ff;
+  box-shadow: 0 3px 22px #164ddf14;
 }
 .composer textarea {
   padding: 3px 5px;
@@ -722,5 +723,98 @@ footer {
   }
   h1 {
     font-size: 21px;
+  }
+}
+.model-picker {
+  position: relative;
+}
+.model-icon {
+  width: 19px;
+  height: 19px;
+}
+button.model-trigger {
+  background: #eff5ff;
+  color: #183663;
+  font-weight: 600;
+  gap: 7px;
+  border-radius: 18px;
+}
+.model-trigger .lucide-chevron-down {
+  width: 14px;
+  transition: transform 0.18s;
+}
+.model-trigger[aria-expanded='true'] .lucide-chevron-down {
+  transform: rotate(180deg);
+}
+.model-options {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: -6px;
+  z-index: 9;
+  background: white;
+  border: 1px solid #dde6f6;
+  border-radius: 18px;
+  box-shadow: 0 10px 40px #18366321;
+  padding: 7px;
+  width: min(304px, 82vw);
+  max-height: 55dvh;
+  overflow: auto;
+}
+.model-options button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 10px;
+  font-weight: 650;
+}
+.model-options .model-icon {
+  width: 24px;
+  height: 24px;
+}
+.model-options small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: #536582;
+  line-height: 1.6;
+}
+.model-options > small {
+  padding: 6px 10px;
+  white-space: normal;
+}
+.model-options [aria-pressed='true'] {
+  background: #edf4ff;
+  color: #174bcb;
+}
+.model-options .lucide-check {
+  margin-left: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand .agent-mark {
+    transition: transform 0.3s;
+  }
+  .brand:hover .agent-mark {
+    transform: translate(2px, -2px) rotate(-6deg);
+  }
+  .model-options,
+  .model-trigger .model-icon,
+  .hero .agent-mark {
+    animation: ascend 0.28s ease-out;
+  }
+  .thinking {
+    animation: glow 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes ascend {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.91);
+    }
+  }
+  @keyframes glow {
+    to {
+      filter: drop-shadow(0 0 4px #20caff);
+      transform: translateY(-2px);
+    }
   }
 }
