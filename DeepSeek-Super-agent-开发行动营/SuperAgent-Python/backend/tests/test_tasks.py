@@ -117,6 +117,8 @@ def test_delivery(isolated, template):
         review = c.post(url + "/review", json=body).json()["data"]
         assert review == c.post(url + "/review", json=body).json()["data"]
         assert wait(c, url, "succeeded")["review_status"] == "accepted"
+        summary = c.get(base).json()["data"]["tasks"][0]
+        assert summary["review_status"] == "accepted" and summary["cleanup_confirmed"]
         child = create(c, "/fail", parent_task_id=task["task_id"])
         assert wait(c, child, "failed")["run"]["error"] == "nonzero_exit"
         cursor = c.get(url + "/events?limit=1").json()["data"]["next_cursor"]

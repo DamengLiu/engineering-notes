@@ -107,6 +107,8 @@ def listing(request: Request):
                 t.c.status,
                 t.c.created_at,
                 t.c.updated_at,
+                t.c.review_status,
+                r.c.cleanup_confirmed,
                 r.c.status.label("phase"),
             )
             .outerjoin(r)
@@ -123,6 +125,8 @@ def listing(request: Request):
                         status=row.status,
                         created_at=row.created_at,
                         updated_at=row.updated_at,
+                        review_status=row.review_status,
+                        cleanup_confirmed=bool(row.cleanup_confirmed),
                         stop_requested=row.phase == "stopping",
                     )
                     for row in rows
