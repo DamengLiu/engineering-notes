@@ -31,9 +31,7 @@ export function ServiceStatus() {
     <div className="status-card" role="status">
       <span className={`dot ${status}`} />
       <span>服务状态：{labels[status]}</span>
-      <button onClick={() => setStatus('loading')} disabled={status === 'loading'}>
-        重试
-      </button>
+      {status === 'down' && <button onClick={() => setStatus('loading')}>重试</button>}
     </div>
   );
 }

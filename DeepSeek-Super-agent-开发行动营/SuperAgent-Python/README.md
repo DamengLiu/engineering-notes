@@ -5,8 +5,8 @@
 ## 网页使用 Codex 和 DeepSeek（Windows）
 
 1. 打开 [真实对话工作台](http://127.0.0.1:8090)。若未启动，在本目录双击 `start-chat.cmd`，或在 PowerShell 执行 `.\start-chat.cmd`。等到显示 Uvicorn running，再打开网页。保持终端运行，结束使用时按 Ctrl+C。
-2. 点击「＋ Codex」或「＋ DeepSeek」新建会话。确认输入框上方的「当前」标识，输入问题，点击「发送」。真实请求消耗对应账户额度。「＋ Mock」只做模拟测试。
-3. 换模型时点另一个模型按钮，会新建独立会话。要续聊，从顶部会话列表选回带原模型名称的记录。切换页面不会停止后台任务，需要取消时点「停止」。刷新后可点「刷新历史」查看保存结果。
+2. 点击「新建聊天」，选择 Codex 或 DeepSeek。核对输入框左下角的模型，输入问题，点击箭头发送。Enter 发送，Shift + Enter 换行。真实请求消耗对应账户额度，Mock 只做模拟测试。
+3. 点击输入框内的模型名称可选其他模型并新建独立会话。要续聊，从左侧历史会话搜索并选回原记录。切换页面不会停止后台任务，需要取消时点「停止」。刷新后可点「刷新历史」查看保存结果。
 4. 验证记忆时，先发“记住代号蓝鲸 37，只回复收到”，再在同一会话问“刚才的代号是什么？”。
 
 脚本启动 Docker Desktop 和 MySQL，构建前端、应用迁移并运行本机服务。需要本机 CLI 已授权，详见下方「真实 CLI」。模型版本沿用各 CLI 的配置。8090 使用独立身份 `local-web-8090`，不与 8080 的默认 Mock 工作台混用聊天记录。请勿将本机入口转发到公网。
@@ -46,7 +46,7 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 ### 十分钟验证
 
 1. 打开「任务 → 新建任务」，目标填“把会员门槛改为含 100 分”，选择会员功能，验收写“提供代码、变更说明和检查记录”。点击确认后切回工作台，再从任务列表打开。应看到 started、输出、finished、Mock 测试用量和三个下载链接。Mock 只生成固定示例，测试记录只核对表达式。
-2. 选择内容资料，创建开放日草稿。对照 draft.md 和 sources.md 的 S01、S02，选择接受或要求修改。执行成功仍待审阅。返工创建新 ID、关联旧任务，工作区重新准备。聊天里也能用草稿预填目标，确认后才创建，历史消息不会随任务发送。
+2. 选择内容资料，创建开放日草稿。对照 draft.md 和 sources.md 的 S01、S02，选择接受或要求修改。执行成功仍待审阅。返工创建新 ID、关联旧任务，工作区重新准备。聊天里可将草稿、最近需求或指定消息转为任务。点回答下方的「转为任务」会带入同一轮的用户需求，可勾选附带该轮回答。抽屉内可修改标题和目标，确认后才创建，取消不会清空聊天草稿。
 3. 在独立测试环境设 `TASK_CONCURRENCY=1`、`TASK_WATCH=1`、`TASK_IDLE=3`、`RUNTIME_TIMEOUT=15` 后重启。用目标 `/slow` 占住名额，第二项可在排队时取消。第一项无输出只提醒一次，点停止后等待确认。另建一次不停止应得到 failed / timed_out。用 `/fail` 验证非零退出。默认总超时与静默阈值同为 120 秒，因此默认通常先超时。
 4. 在 backend 运行 `uv run pytest -q tests/test_tasks.py`，临时 SQLite 覆盖写入故障、未领取和已领取重启、延迟句柄等情况，避免强杀本机进程。
 
@@ -63,6 +63,10 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 TASK_TEMPLATE_ROOT 默认 backend/templates，部署时提供只读目录，仅复制白名单中的 member/member.py 或 article/sources.md，总上限 TASK_TEMPLATE_BYTES 为 10485760 字节。结果只登记 results 直接子文件，TASK_FILES 默认 20，TASK_FILE_BYTES 默认 5242880。TASK_OUTPUT 默认 1048576 字节，分别限制保存的输出和结果。文件按附件下载，请检查内容后使用。Local 仅用于受信任教学，目录和文本脱敏无法替代沙箱，勿提交凭据或敏感文件。
 
 最终写入失败会暂停新领取，默认每 2 秒重试一次、最多 3 次（TASK_RETRY_DELAY、TASK_RETRIES）。恢复写入后记 interrupted，确认清理后才继续。重试耗尽或清理未确认时检查日志中的 Run ID、task_runs 的 workspace、resource 和数据库连接。Windows 可通过 Get-Process 核对进程与启动时间，Linux 用 ps，容器用 docker ps 和 docker inspect 核对挂载。先确认归属和外部操作，再人工处置并重启。服务重启会把旧运行记为 service_interrupted，不接管旧 CLI、不自动重跑，未领取任务继续排队。中断标记不能证明旧进程已经退出。
+
+### 浏览器回归
+
+在 backend 完成 uv sync、frontend 完成 npm ci 后，在 frontend 执行 `npm run test:ui`。脚本构建前端，在 127.0.0.1:18741 使用独立临时 SQLite 和 Mock，验证预填、提交、审阅、Markdown、模板重试、停止和窄屏布局。Windows 默认使用本机 Edge，其他系统需先安装 Playwright Chromium。任务列表额外返回 review_status 和 cleanup_confirmed，更新前端后请同步重启后端。
 
 ## 亲手验证
 

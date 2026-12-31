@@ -1,47 +1,52 @@
 import { useState } from 'react';
+import { Layers, MessagesSquare, ListChecks, FolderOpen, Settings2 } from 'lucide-react';
 import { Tasks } from './Tasks';
 import { Workbench } from './Workbench';
 import { PlaceholderPage } from './PlaceholderPage';
 
-const pages = ['工作台', '任务', '工作成果', '管理'] as const;
-export type Page = (typeof pages)[number];
-
+const pages = { 工作台: MessagesSquare, 任务: ListChecks, 工作成果: FolderOpen, 管理: Settings2 };
+export type Page = keyof typeof pages;
 export function App() {
-  const [draft, setDraft] = useState<{ goal: string; source_session_id: string }>();
   const [page, setPage] = useState<Page>('工作台');
-
+  const [task, setTask] = useState('');
   return (
     <>
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">✦</span> SuperAgent
+          <span className="mark">✦</span>SuperAgent
         </div>
         <nav aria-label="主导航">
-          {pages.map((item) => (
-            <button
-              key={item}
-              className={page === item ? 'active' : ''}
-              aria-current={page === item ? 'page' : undefined}
-              onClick={() => {
-                setDraft(undefined);
-                setPage(item);
-              }}
-            >
-              {item}
-            </button>
-          ))}
+          {(Object.keys(pages) as Page[]).map((p) => {
+            const Icon = pages[p];
+            return (
+              <button
+                key={p}
+                aria-current={p === page ? 'page' : undefined}
+                onClick={() => {
+                  if (p !== page) setTask('');
+                  setPage(p);
+                }}
+              >
+                <Icon />
+                {p}
+              </button>
+            );
+          })}
         </nav>
-        <span className="workspace-label">企业工作空间</span>
+        <span className="space">
+          <Layers />
+          企业工作空间
+        </span>
       </header>
       {page === '工作台' ? (
         <Workbench
-          onTask={(goal, id) => {
-            setDraft({ goal, source_session_id: id });
+          openTask={(id) => {
+            setTask(id);
             setPage('任务');
           }}
         />
       ) : page === '任务' ? (
-        <Tasks initial={draft} />
+        <Tasks initial={task} />
       ) : (
         <PlaceholderPage page={page} />
       )}

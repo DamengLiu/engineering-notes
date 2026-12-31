@@ -1,92 +1,153 @@
-.task-grid {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 24px;
-  max-width: 1180px;
-  margin: auto;
-  padding: 28px;
-  overflow-wrap: anywhere;
+.task-grid .rail {
+  width: 300px;
 }
-.task-grid aside,
-.task-grid section {
-  background: white;
-  border: 1px solid #e2e6ef;
-  padding: 24px;
-  border-radius: 16px;
-  align-self: start;
+.tabs {
+  gap: 2px;
+  justify-content: space-between;
 }
-.task-grid h1 {
-  font-size: 23px;
+.tabs button {
+  padding: 5px 8px;
+  font-size: 13px;
 }
-.task-grid h2 {
-  font-size: 16px;
-  margin-top: 24px;
-}
-.task-grid button,
-.task-grid input,
-.task-grid textarea,
-.task-grid select {
-  border: 1px solid #d9dfea;
-  border-radius: 9px;
-  background: white;
-  font: inherit;
-  padding: 9px 14px;
-  margin: 6px 6px 6px 0;
-  color: inherit;
-}
-.task-grid .primary {
-  background: #584ac6;
-  color: white;
-  border-color: transparent;
-}
-.task-grid button:disabled {
-  opacity: 0.52;
-}
-.task-grid .row,
-.task-grid input,
-.task-grid textarea,
-.task-grid select {
+.task-row {
   display: block;
   width: 100%;
   text-align: left;
-  margin-bottom: 16px;
+  padding: 13px;
+  border-radius: 12px;
+  margin-bottom: 3px;
 }
-.task-grid .row {
-  border: 0;
-  margin: 5px 0;
-}
-.task-grid .picked,
-.task-grid .row:hover {
-  background: #f0efff;
-  color: #5041b8;
-}
-.task-grid small {
+.task-row strong {
   display: block;
-  color: #63718b;
-  margin-top: 5px;
+  font-weight: 550;
 }
-.task-grid pre {
+.task-row small {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 400;
+  font-size: 12px;
+}
+.task-row time,
+.file small {
+  margin-left: auto;
+}
+.detail {
+  padding: 36px clamp(20px, 5vw, 72px);
+}
+.detail .welcome {
+  margin-top: 14vh;
+}
+.detail h1 {
+  margin: 10px 0;
+}
+.detail section,
+.detail details {
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+.detail h2 {
+  margin-bottom: 12px;
+}
+.detail .inline h2 {
+  margin: 0;
+}
+.detail .inline {
+  margin-bottom: 12px;
+}
+.detail pre {
+  font-size: 15px;
+  line-height: 1.8;
+  font-family: inherit;
   white-space: pre-wrap;
-  font: inherit;
+  margin: 8px 0 14px;
 }
-.task-grid .log {
-  max-height: 260px;
-  overflow: auto;
-  background: #f7f8fb;
-  padding: 0 14px;
-  border-radius: 8px;
-  margin-top: 12px;
+.detail .actions {
+  margin: 14px 0;
 }
-.task-grid [role='alert'] {
-  color: #ae3535;
+.badge {
+  background: var(--soft);
+  border-radius: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  color: var(--sub);
+  font-size: 13px;
 }
-@media (max-width: 720px) {
-  .task-grid {
-    grid-template-columns: 100%;
-    padding: 12px;
+.file {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 8px 0;
+  padding: 12px;
+  color: var(--accent);
+  text-decoration: none;
+}
+.file:hover {
+  background: var(--soft);
+}
+.detail summary {
+  font-weight: 550;
+  color: var(--sub);
+}
+.detail summary svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.detail details:last-child {
+  margin-bottom: 32px;
+}
+.detail .mock-reply {
+  margin: 10px 0 16px;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.detail ol {
+  list-style: none;
+  padding: 0 0 0 14px;
+  border-left: 1px solid var(--line);
+  margin-left: 6px;
+}
+.detail li {
+  position: relative;
+  padding-bottom: 8px;
+}
+.detail li:before {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  left: -18px;
+  top: 8px;
+  background: var(--accent);
+}
+.detail li small {
+  margin-right: 8px;
+}
+.detail li pre {
+  font-size: 13px;
+  color: var(--sub);
+}
+.back {
+  display: none;
+}
+@media (max-width: 760px) {
+  .task-grid .rail {
+    width: 100%;
   }
-  .task-grid aside {
-    max-height: 230px;
-    overflow: auto;
+  .task-grid:not(.chosen) .detail,
+  .chosen .rail {
+    display: none;
+  }
+  .detail {
+    padding: 16px;
+  }
+  .back {
+    display: flex;
+    margin-bottom: 18px;
   }
 }

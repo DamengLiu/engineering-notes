@@ -1,3 +1,18 @@
+import {
+  PanelLeft,
+  SquarePen,
+  Search,
+  RefreshCw,
+  PanelRight,
+  ArrowUp,
+  Square,
+  ListPlus,
+  ChevronDown,
+  MessageSquare,
+  Cpu,
+} from 'lucide-react';
+import { Drawer, api, type Transfer } from './TaskForm';
+import { Answer, CopyButton } from './Answer';
 import { useEffect, useRef, useState } from 'react';
 import { events } from './stream';
 import { ServiceStatus } from './ServiceStatus';
@@ -9,8 +24,16 @@ const names: Record<string, string> = {
   deepseek: 'DeepSeek',
   claude: 'Claude',
 };
-type Session = { cli: string; session_id: string; title: string; status: string; error?: string };
+type Session = {
+  updated_at: string;
+  cli: string;
+  session_id: string;
+  title: string;
+  status: string;
+  error?: string;
+};
 type Message = {
+  run_id: string;
   message_id: string;
   role: string;
   content: string;
@@ -55,8 +78,34 @@ async function request(path = '', post = false, body: object = {}) {
   return (await response.json()).data;
 }
 
-type Transfer = { onTask: (goal: string, id: string) => void };
-export function Chat({ onTask }: Transfer) {
+type Props = { onTask: (input: Transfer) => void; openTask: (id: string) => void };
+function group(date: string) {
+  const today = new Date();
+  const stamp = new Date(date).toDateString();
+  if (stamp === today.toDateString()) return '今天';
+  today.setDate(today.getDate() - 1);
+  return stamp === today.toDateString() ? '昨天' : '更早';
+}
+
+export function Chat({ onTask, openTask }: Props) {
+  const [collapsed, toggle] = useState(() => window.innerWidth <= 760);
+  const [query, search] = useState('');
+  const [menu, showMenu] = useState(false);
+  const [info, setInfo] = useState(false);
+  const [recent, setRecent] = useState<{ task_id: string; title: string; status: string }[]>();
+  const [infoError, setInfoError] = useState(false);
+  useEffect(() => {
+    if (!info) return;
+    const controller = new AbortController();
+    setInfoError(false);
+    setRecent(undefined);
+    api('tasks', undefined, controller.signal)
+      .then((data) => setRecent(data.tasks.slice(0, 6)))
+      .catch(() => {
+        if (!controller.signal.aborted) setInfoError(true);
+      });
+    return () => controller.abort();
+  }, [info]);
   const [choices, setChoices] = useState<string[]>([]);
   const [list, setList] = useState<Session[]>([]);
   const [id, setId] = useState('');
@@ -91,6 +140,9 @@ export function Chat({ onTask }: Transfer) {
   }, [id]);
   async function create(cli: string) {
     ++version.current;
+    showMenu(false);
+    if (window.innerWidth <= 760) toggle(true);
+    search('');
     setBusy(true);
     try {
       const session = await request('', true, { cli });
@@ -103,54 +155,170 @@ export function Chat({ onTask }: Transfer) {
       setBusy(false);
     }
   }
+
+  const selected = list.find((s) => s.session_id === id);
+  const matches = list
+    .filter((s) => s.title.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const start = () => (choices.length === 1 ? void create(choices[0]) : showMenu(true));
   return (
-    <main className="chat">
-      <div className="chat-heading">
-        <select
-          disabled={busy}
-          aria-label="会话列表"
-          value={id}
-          onChange={(e) => setId(e.target.value)}
-        >
-          {!list.length && <option value="">暂无会话</option>}
-          {list.map((s) => (
-            <option value={s.session_id} key={s.session_id}>
-              【{names[s.cli] ?? s.cli}】{s.title} {s.status === 'running' ? '· 进行中' : ''}
-            </option>
-          ))}
-        </select>
-        {choices.length === 1 && (
-          <button disabled={busy} onClick={() => create(choices[0])}>
-            ＋ 新建聊天
-          </button>
-        )}
-      </div>
-      {choices.length > 1 && (
-        <div className="providers">
-          <strong>新建聊天</strong>
-          {choices.map((cli) => (
-            <button disabled={busy} key={cli} onClick={() => create(cli)}>
-              ＋ {names[cli]}
+    <div className={'workspace ' + (collapsed ? 'collapsed' : '')}>
+      {!collapsed && (
+        <>
+          <button className="veil" aria-label="关闭会话列表" onClick={() => toggle(true)} />
+          <aside className="rail">
+            <div className="row">
+              <strong>历史会话</strong>
+              <button aria-label="收起会话列表" onClick={() => toggle(true)}>
+                <PanelLeft />
+              </button>
+            </div>
+            <button className="primary wide" disabled={busy || !choices.length} onClick={start}>
+              <SquarePen />
+              新建聊天
             </button>
-          ))}
-          <small>切换模型会新建独立会话。Codex 和 DeepSeek 会消耗真实额度。</small>
-        </div>
+            <label className="search">
+              <Search />
+              <input
+                type="search"
+                placeholder="搜索会话"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <div className="scroll">
+              {['今天', '昨天', '更早'].map((label) => {
+                const items = matches.filter((s) => group(s.updated_at) === label);
+                return (
+                  items.length > 0 && (
+                    <div key={label}>
+                      <h3>{label}</h3>
+                      {items.map((s) => (
+                        <button
+                          key={s.session_id}
+                          disabled={busy}
+                          className={'session ' + (s.session_id === id ? 'selected' : '')}
+                          onClick={() => {
+                            setId(s.session_id);
+                            if (window.innerWidth <= 760) toggle(true);
+                          }}
+                        >
+                          <MessageSquare />
+                          <span>{s.title}</span>
+                          {s.status === 'running' && <i className="dot running" />}
+                        </button>
+                      ))}
+                    </div>
+                  )
+                );
+              })}
+              {!matches.length && (
+                <p className="muted">{query ? '没有匹配的会话' : '暂无历史会话'}</p>
+              )}
+            </div>
+            <ServiceStatus />
+          </aside>
+        </>
       )}
-      {error && (
-        <p role="alert">
-          {error} <button onClick={() => load(!id)}>重试</button>
-        </p>
+      <main className="chat">
+        <header className="heading">
+          <div className="inline">
+            {collapsed && (
+              <button aria-label="展开会话列表" onClick={() => toggle(false)}>
+                <PanelLeft />
+              </button>
+            )}
+            <strong>{selected?.title || '工作台'}</strong>
+          </div>
+          <div className="inline">
+            <button
+              aria-label="新建会话"
+              title="新建聊天"
+              disabled={busy || !choices.length}
+              onClick={start}
+            >
+              <SquarePen />
+            </button>
+            <button onClick={() => setInfo(true)} aria-label="工作信息">
+              <PanelRight />
+              <span>工作信息</span>
+            </button>
+          </div>
+        </header>
+        {error && (
+          <p role="alert">
+            {error} <button onClick={() => load(!id)}>重试</button>
+          </p>
+        )}
+        <Conversation
+          key={id}
+          id={id}
+          busy={busy}
+          reload={() => load()}
+          onTask={onTask}
+          start={start}
+          choices={choices}
+        />
+      </main>
+      {menu && (
+        <Drawer title="选择聊天模型" close={() => showMenu(false)}>
+          <div className="fields">
+            <p>选择模型将新建独立会话。真实模型会消耗额度。</p>
+            {choices.map((cli) => (
+              <button className="model" key={cli} onClick={() => create(cli)}>
+                <Cpu />
+                {names[cli] || cli}
+                <small>{cli === 'mock' ? '本地模拟' : '真实模型'}</small>
+              </button>
+            ))}
+          </div>
+        </Drawer>
       )}
-      <Conversation onTask={onTask} busy={busy} key={id} id={id} reload={() => load()} />
-    </main>
+      {info && (
+        <Drawer title="工作信息" close={() => setInfo(false)}>
+          <div className="fields">
+            <h3>当前会话</h3>
+            <h2>{selected?.title || '未选择会话'}</h2>
+            <p>{selected && (names[selected.cli] || selected.cli)}</p>
+            <h3>最近任务</h3>
+            {infoError
+              ? '任务加载失败'
+              : !recent
+                ? '加载中…'
+                : recent.length === 0
+                  ? '暂无任务'
+                  : recent.map((t) => (
+                      <button
+                        key={t.task_id}
+                        className="session"
+                        onClick={() => openTask(t.task_id)}
+                      >
+                        <i className={'dot ' + t.status} />
+                        <span>{t.title}</span>
+                      </button>
+                    ))}
+          </div>
+        </Drawer>
+      )}
+    </div>
   );
 }
+
 function Conversation({
   id,
   reload,
   busy,
   onTask,
-}: Transfer & { busy: boolean; id: string; reload: () => void }) {
+  start,
+  choices,
+}: {
+  id: string;
+  reload: () => void;
+  busy: boolean;
+  onTask: Props['onTask'];
+  start: () => void;
+  choices: string[];
+}) {
   const path = '/' + id + '/messages';
   const [history, setHistory] = useState<History>();
   const [draft, setDraft] = useState('');
@@ -251,99 +419,217 @@ function Conversation({
   }
   const running = !!phase || history?.status === 'running';
   const blocked = history?.status === 'blocked';
+
+  const messages = history?.messages ?? [];
+  const users = messages.filter((m) => m.role === 'user');
+  const latest = pending || users.at(-1)?.content || '';
+  // 历史记录中每一轮的提问和回答共享 run_id，不能用最后一条需求替代旧回答的来源。
+  const goals = new Map(users.map((m) => [m.run_id, m.content]));
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const area = input.current;
+    if (area) {
+      area.style.height = 'auto';
+      area.style.height = area.scrollHeight + 'px';
+    }
+  }, [draft, id]);
+  function transfer(goal: string, answer?: string) {
+    if (!goal.trim() || !id) return;
+    onTask({
+      source: history?.title || '当前会话',
+      draft: {
+        goal,
+        title: Array.from(goal.trim().split('\n')[0]).slice(0, 48).join(''),
+        source_session_id: id,
+      },
+      answer,
+    });
+  }
+  const canSend = !busy && !running && draft.trim().length > 0 && history?.status === 'idle';
+  const warning =
+    notice ||
+    phase ||
+    (blocked
+      ? '会话阻塞，' + (reasons[history.error ?? ''] || history.error) + '，请新建聊天'
+      : history?.status === 'save_failed'
+        ? '保存失败，请稍后刷新'
+        : running
+          ? '运行中，请刷新查看结果'
+          : '');
   return (
     <>
-      {!history?.messages.length && !pending ? (
-        <div className="welcome">
-          <div className="welcome-icon">✦</div>
-          <h1>今天，一起完成什么工作？</h1>
-          <p>
-            {id
-              ? '从一个清晰的工作目标开始，让工作有序推进。'
-              : '新建聊天，开始与 SuperAgent 对话。'}
-          </p>
-          <ServiceStatus />
-        </div>
-      ) : (
-        <div className="thread">
-          {history?.messages.map((m) => (
-            <article className={m.role} key={m.message_id}>
-              <strong>{m.role === 'user' ? '我' : 'SuperAgent'}</strong>
-              <div>{m.content}</div>
-              <small>
-                {states[m.status ?? '']} {m.error && (reasons[m.error] ?? m.error)}{' '}
-                {m.truncated && '回复已截断'}{' '}
-                {m.usage?.source &&
-                  ` · ${m.usage.source === 'test' ? '测试' : m.usage.source} · 输入 ${m.usage.input_tokens ?? '未知'} / 输出 ${m.usage.output_tokens ?? '未知'} tokens`}
-              </small>
-            </article>
-          ))}
-          {pending && (
-            <>
-              <article className="user">
-                <strong>我</strong>
-                <div>{pending}</div>
-              </article>
-              <article>
-                <strong>SuperAgent</strong>
-                <div>{reply}</div>
-                {cut && '回复已截断'}
-              </article>
-            </>
-          )}
-          <div ref={end} />
+      <div className="scroll thread">
+        {!messages.length && !pending ? (
+          <div className="welcome">
+            <div className="hero">✦</div>
+            <h1>今天，想完成什么工作？</h1>
+            <p>
+              {id
+                ? '先聊聊想法，准备好后可以转为后台任务。'
+                : '新建一次聊天，开始与 SuperAgent 协作。'}
+            </p>
+            {!id ? (
+              <button className="primary" disabled={!choices.length || busy} onClick={start}>
+                <SquarePen />
+                开始聊天
+              </button>
+            ) : (
+              <div className="prompts">
+                {['整理项目周报', '分析运行日志', '梳理需求清单'].map((t) => (
+                  <button
+                    key={t}
+                    className="outline"
+                    disabled={!!draft}
+                    onClick={() => {
+                      setDraft('帮我' + t);
+                      input.current?.focus();
+                    }}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="content">
+            {messages.map((m) => {
+              const user = m.role === 'user';
+              const goal = user ? m.content : goals.get(m.run_id);
+              return (
+                <article key={m.message_id} className={user ? 'user' : 'assistant'}>
+                  {user ? (
+                    <div className="bubble">{m.content}</div>
+                  ) : (
+                    <>
+                      <strong className="by">
+                        <span>✦</span>SuperAgent
+                      </strong>
+                      <Answer text={m.content} />
+                    </>
+                  )}
+                  {(m.error || m.truncated || (m.status && m.status !== 'succeeded')) && (
+                    <small>
+                      {states[m.status ?? '']} {m.error && (reasons[m.error] || m.error)}{' '}
+                      {m.truncated && '回复已截断'}
+                    </small>
+                  )}
+                  <div className="actions">
+                    {m.content && <CopyButton text={m.content} />}
+                    {goal?.trim() && (
+                      <button onClick={() => transfer(goal, user ? undefined : m.content)}>
+                        <ListPlus />
+                        转为任务
+                      </button>
+                    )}
+                    {m.usage?.source && (
+                      <details>
+                        <summary>用量详情</summary>
+                        {m.usage.source === 'test' ? 'Mock 测试' : m.usage.source} · 输入{' '}
+                        {m.usage.input_tokens ?? '未知'} / 输出 {m.usage.output_tokens ?? '未知'}{' '}
+                        tokens
+                      </details>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+            {pending && (
+              <>
+                <article className="user">
+                  <div className="bubble">{pending}</div>
+                </article>
+                <article className="assistant">
+                  <strong className="by">
+                    <span>✦</span>SuperAgent
+                  </strong>
+                  <Answer text={reply} />
+                  {cut && '回复已截断'}
+                </article>
+              </>
+            )}
+            <div ref={end} />
+          </div>
+        )}
+      </div>
+      {id && (
+        <div className="content dock">
+          {warning && <div role="status">{warning}</div>}
+          <div className="composer">
+            <textarea
+              rows={1}
+              ref={input}
+              aria-label="工作目标"
+              placeholder="输入消息，或把需求转为任务…"
+              value={draft}
+              disabled={busy || !!phase}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  if (canSend) void send();
+                }
+              }}
+            />
+            <div className="row">
+              <div className="inline">
+                {history && (
+                  <button
+                    disabled={choices.length < 2 || !!phase}
+                    title="切换模型会新建聊天"
+                    onClick={start}
+                  >
+                    <Cpu />
+                    {names[history.cli] || history.cli}
+                    {choices.length > 1 && <ChevronDown />}
+                  </button>
+                )}
+                <button
+                  aria-label="刷新历史"
+                  title="刷新历史"
+                  disabled={busy || !!phase}
+                  onClick={() => {
+                    setNotice('');
+                    void refresh();
+                    reload();
+                  }}
+                >
+                  <RefreshCw />
+                </button>
+              </div>
+              <div className="inline">
+                <button
+                  className="convert"
+                  disabled={!draft.trim() && !latest.trim()}
+                  onClick={() => transfer(draft.trim() ? draft : latest)}
+                >
+                  <ListPlus />
+                  {draft.trim() || !latest ? '转为任务' : '最近需求转任务'}
+                </button>
+                {running ? (
+                  <button
+                    className="primary send"
+                    aria-label="停止"
+                    disabled={phase === '发送中'}
+                    onClick={stop}
+                  >
+                    <Square />
+                  </button>
+                ) : (
+                  <button
+                    className="primary send"
+                    aria-label="发送"
+                    disabled={!canSend}
+                    onClick={send}
+                  >
+                    <ArrowUp />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
-      <div className="composer">
-        <div role="status">
-          {notice ||
-            phase ||
-            (blocked
-              ? `会话已阻塞（${reasons[history.error ?? ''] ?? history.error}），请新建聊天`
-              : history?.status === 'save_failed'
-                ? '保存失败，请稍后刷新'
-                : running
-                  ? '运行中，刷新查看结果'
-                  : '')}
-        </div>
-        {history?.cli && (
-          <strong className="active-cli">当前 · {names[history.cli] ?? history.cli}</strong>
-        )}
-        <textarea
-          aria-label="工作目标"
-          placeholder={id ? '和 SuperAgent 说说，你想完成什么工作？' : '请先新建聊天'}
-          value={draft}
-          disabled={busy || !id || !!phase}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <div className="composer-bottom">
-          <button
-            disabled={busy || !id || !!phase}
-            onClick={() => {
-              setNotice('');
-              void refresh();
-              reload();
-            }}
-          >
-            刷新历史
-          </button>
-          {running ? (
-            <button disabled={phase === '发送中'} onClick={stop}>
-              停止
-            </button>
-          ) : (
-            <button disabled={busy || !draft.trim() || history?.status !== 'idle'} onClick={send}>
-              发送
-            </button>
-          )}
-        </div>
-      </div>
-      <p className="disclaimer">
-        <button disabled={busy || !id || !!phase} onClick={() => onTask(draft, id)}>
-          用草稿创建任务
-        </button>{' '}
-        仅预填目标，确认后执行
-      </p>
     </>
   );
 }
