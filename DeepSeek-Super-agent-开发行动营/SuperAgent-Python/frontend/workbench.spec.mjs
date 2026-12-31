@@ -106,7 +106,11 @@ test('Markdown 展示、模板加载失败重试、继续聊天与停止', async
 });
 
 if (process.env.CHAT_LOCAL_CHOICES === 'true') {
-  test('切换模型新建独立会话并保留未发送草稿', async ({ page }) => {
+  test('切换模型保留草稿且首发前不创建会话', async ({ page }) => {
+    const posts = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().includes('/chat/sessions')) posts.push(r.url());
+    });
     await page.goto('/');
     await page.getByRole('button', { name: '开始聊天' }).click();
     await page.locator('.model').filter({ hasText: 'Mock' }).click();
@@ -114,25 +118,27 @@ if (process.env.CHAT_LOCAL_CHOICES === 'true') {
     await expect(picker).toHaveAttribute('data-cli', 'mock');
     const draft = page.getByLabel('工作目标');
     await draft.fill('仅验证选择，不发送');
-    const ids = new Set();
+
     await page.setViewportSize({ width: 390, height: 820 });
     await page.getByRole('button', { name: '收起会话列表' }).click();
     await picker.click();
     await page.keyboard.press('Escape');
     await expect(page.locator('.model-options')).toHaveCount(0);
     for (const cli of ['codex', 'deepseek', 'mock']) {
-      const created = page.waitForResponse(
-        (r) => r.url().endsWith('/chat/sessions') && r.request().method() === 'POST',
-      );
       await picker.click();
       await page.locator('.model-options [data-cli="' + cli + '"]').click();
-      const { data } = await (await created).json();
-      expect(data.cli).toBe(cli);
-      ids.add(data.session_id);
       await expect(picker).toHaveAttribute('data-cli', cli);
       await expect(picker.locator('.model-icon')).toBeVisible();
       await expect(draft).toHaveValue('仅验证选择，不发送');
     }
-    expect(ids.size).toBe(3);
+    expect(posts).toEqual([]);
+    await expect(page.locator('.session')).toHaveCount(0);
+    await draft.fill('验证首条消息');
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    await expect(page.locator('article.assistant')).toContainText('Mock: 验证首条消息');
+    await page.setViewportSize({ width: 1200, height: 820 });
+    await page.reload();
+    await expect(page.locator('.session')).toHaveCount(1);
+    await expect(page.locator('.session')).toContainText('验证首条消息');
   });
 }

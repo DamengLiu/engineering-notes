@@ -109,7 +109,7 @@ export function Chat({ onTask, openTask }: Props) {
   const [list, setList] = useState<Session[]>([]);
   const [id, setId] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+
   const version = useRef(0);
   async function load(select = false) {
     // 多次加载可能乱序返回，只采用最后发起的那次请求，避免旧列表覆盖新会话。
@@ -135,29 +135,23 @@ export function Chat({ onTask, openTask }: Props) {
     void load(true);
   }, []);
   useEffect(() => {
-    if (id) sessionStorage.setItem('chat', id);
+    if (id && !id.startsWith('draft:')) sessionStorage.setItem('chat', id);
   }, [id]);
-  const [carry, setCarry] = useState({ id: '', text: '' });
-  async function create(cli: string, text = '') {
-    ++version.current;
+  // 草稿只在当前页面存活。首发确认后仍沿用原组件的 key，避免卸载时中断 SSE。
+  const [local, setLocal] = useState<{ key: string; cli: string; text: string; sid?: string }>();
+  const serial = useRef(0);
+  function create(cli: string, text = '') {
     showMenu(false);
     if (window.innerWidth <= 760) toggle(true);
     search('');
-    setBusy(true);
-    try {
-      const session = await request('', true, { cli });
-      setList((previous) => [session, ...previous]);
-      setCarry({ id: session.session_id, text });
-      setId(session.session_id);
-      await load();
-    } catch {
-      setError('新建失败，请重试');
-    } finally {
-      setBusy(false);
-    }
+    const key = 'draft:' + ++serial.current;
+    setLocal({ key, cli, text });
+    setId(key);
   }
-
-  const selected = list.find((s) => s.session_id === id);
+  const fresh = local && local.key === id ? local : undefined;
+  const selected = fresh
+    ? { title: '新聊天', cli: fresh.cli }
+    : list.find((s) => s.session_id === id);
   const matches = list
     .filter((s) => s.title.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
@@ -174,7 +168,7 @@ export function Chat({ onTask, openTask }: Props) {
                 <PanelLeft />
               </button>
             </div>
-            <button className="primary wide" disabled={busy || !choices.length} onClick={start}>
+            <button className="primary wide" disabled={!choices.length} onClick={start}>
               <SquarePen />
               新建聊天
             </button>
@@ -197,7 +191,7 @@ export function Chat({ onTask, openTask }: Props) {
                       {items.map((s) => (
                         <button
                           key={s.session_id}
-                          disabled={busy}
+
                           className={'session ' + (s.session_id === id ? 'selected' : '')}
                           onClick={() => {
                             setId(s.session_id);
@@ -235,7 +229,7 @@ export function Chat({ onTask, openTask }: Props) {
             <button
               aria-label="新建会话"
               title="新建聊天"
-              disabled={busy || !choices.length}
+              disabled={!choices.length}
               onClick={start}
             >
               <SquarePen />
@@ -252,16 +246,21 @@ export function Chat({ onTask, openTask }: Props) {
           </p>
         )}
         <Conversation
-          key={id}
+          key={local?.sid === id ? local.key : id}
           id={id}
-          busy={busy}
+
           reload={() => load()}
           onTask={onTask}
           start={start}
           choices={choices}
           switchModel={create}
-          initialDraft={carry.id === id ? carry.text : ''}
-          clearCarry={() => setCarry({ id: '', text: '' })}
+          initialDraft={fresh?.text ?? ''}
+          draftCli={fresh?.cli}
+          onSaved={(sid) => {
+            setLocal((prev) => (prev?.key === id ? { ...prev, sid, text: '' } : prev));
+            setId((prev) => (prev === id ? sid : prev));
+            void load();
+          }}
         />
       </main>
       {menu && (
@@ -317,30 +316,39 @@ export function Chat({ onTask, openTask }: Props) {
 function Conversation({
   id,
   reload,
-  busy,
+
   onTask,
   start,
   choices,
   switchModel,
   initialDraft,
-  clearCarry,
+  draftCli,
+  onSaved,
 }: {
   id: string;
   reload: () => void;
-  busy: boolean;
+
   onTask: Props['onTask'];
   start: () => void;
   choices: string[];
   switchModel: (cli: string, text: string) => void;
   initialDraft: string;
-  clearCarry: () => void;
+  draftCli?: string;
+  onSaved: (sid: string) => void;
 }) {
-  const path = '/' + id + '/messages';
-  const [history, setHistory] = useState<History>();
+  const [history, setHistory] = useState<History | undefined>(() =>
+    draftCli
+      ? {
+          cli: draftCli,
+          session_id: '',
+          messages: [],
+          title: '新聊天',
+          status: 'idle',
+          updated_at: '',
+        }
+      : undefined,
+  );
   const [draft, setDraft] = useState(initialDraft);
-  useEffect(() => {
-    if (initialDraft) clearCarry();
-  }, [initialDraft]);
   const [notice, setNotice] = useState('');
   const [phase, setPhase] = useState('');
   const [pending, setPending] = useState('');
@@ -349,11 +357,11 @@ function Conversation({
   const controller = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const revision = useRef(0);
-  async function refresh() {
-    if (!id) return;
+  async function refresh(sid = id) {
+    if (!sid || sid.startsWith('draft:')) return;
     const n = ++revision.current;
     try {
-      const data = await request(path);
+      const data = await request('/' + sid + '/messages');
       if (n !== revision.current) return;
       setHistory(data);
       setPending('');
@@ -378,12 +386,14 @@ function Conversation({
     ++revision.current;
     setPhase('发送中');
     setNotice('');
+    let savedId = id;
     let warning = '连接已断开，请核对历史后决定是否重发';
     try {
+      const path = draftCli ? '/messages' : '/' + id + '/messages';
       const response = await fetch(base + path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: draft }),
+        body: JSON.stringify({ content: draft, cli: draftCli }),
         signal: abort.signal,
       });
       if (!response.ok || !response.body) {
@@ -395,9 +405,13 @@ function Conversation({
               : '发送失败，请核对历史';
         return;
       }
-      for await (const { type, data } of events(response.body)) {
+      for await (const { type, data, session_id } of events(response.body)) {
         // 后端确认接收后才清空草稿。流式文字用于即时展示，结束后重新读取已保存的历史。
         if (type === 'accepted') {
+          if (draftCli && !abort.signal.aborted) {
+            savedId = session_id;
+            onSaved(savedId);
+          }
           setPending(draft);
           setDraft('');
           setPhase('等待启动');
@@ -418,7 +432,7 @@ function Conversation({
     } finally {
       if (!abort.signal.aborted) {
         setNotice(warning);
-        await refresh();
+        await refresh(savedId);
         reload();
         setPhase('');
       }
@@ -459,12 +473,12 @@ function Conversation({
       draft: {
         goal,
         title: Array.from(goal.trim().split('\n')[0]).slice(0, 48).join(''),
-        source_session_id: id,
+        source_session_id: draftCli ? undefined : id,
       },
       answer,
     });
   }
-  const canSend = !busy && !running && draft.trim().length > 0 && history?.status === 'idle';
+  const canSend = !running && draft.trim().length > 0 && history?.status === 'idle';
   const warning =
     notice ||
     phase ||
@@ -490,7 +504,7 @@ function Conversation({
                 : '新建一次聊天，开始与 SuperAgent 协作。'}
             </p>
             {!id ? (
-              <button className="primary" disabled={!choices.length || busy} onClick={start}>
+              <button className="primary" disabled={!choices.length} onClick={start}>
                 <SquarePen />
                 开始聊天
               </button>
@@ -585,7 +599,7 @@ function Conversation({
               aria-label="工作目标"
               placeholder="输入消息，或把需求转为任务…"
               value={draft}
-              disabled={busy || !!phase}
+              disabled={!!phase}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -601,14 +615,14 @@ function Conversation({
                     cli={history.cli}
                     choices={choices}
                     names={names}
-                    disabled={busy || running || !!phase}
+                    disabled={running || !!phase}
                     select={(cli) => switchModel(cli, draft)}
                   />
                 )}
                 <button
                   aria-label="刷新历史"
                   title="刷新历史"
-                  disabled={busy || !!phase}
+                  disabled={!!phase}
                   onClick={() => {
                     setNotice('');
                     void refresh();
