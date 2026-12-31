@@ -39,23 +39,27 @@ def model_for(cli: str) -> str | None:
 
 def create(cli: str | None = None) -> dict:
     """只保存服务器生成的目录名，首轮运行时再创建目录。"""
+    with engine.begin() as db:
+        return insert_session(db, uuid4().hex, cli)
+
+
+def insert_session(db, sid: str, cli: str | None) -> dict:
     if cli is None:
         cli = cfg.runtime_agent
     if cli not in choices():
         raise HTTPException(422)
     stamp = now()
-    item = dict(session_id=uuid4().hex, title="新聊天", created_at=stamp, updated_at=stamp)
-    with engine.begin() as db:
-        db.execute(
-            s.insert().values(
-                **item,
-                owner=cfg.chat_owner,
-                agent="superagent",
-                workspace=uuid4().hex,
-                cli=cli,
-                environment=cfg.runtime_env,
-            )
+    item = dict(session_id=sid, title="新聊天", created_at=stamp, updated_at=stamp)
+    db.execute(
+        s.insert().values(
+            **item,
+            owner=cfg.chat_owner,
+            agent="superagent",
+            workspace=uuid4().hex,
+            cli=cli,
+            environment=cfg.runtime_env,
         )
+    )
     return dict(**item, status="idle", cli=cli)
 
 
@@ -93,7 +97,11 @@ def listing() -> dict:
                 summary(row)
                 for row in db.execute(
                     select(s)
-                    .where(identity())
+                    # 兼容旧客户端留下的空会话，不能按标题判断是否发过消息。
+                    .where(
+                        identity(),
+                        select(m.c.session_id).where(m.c.session_id == s.c.session_id).exists(),
+                    )
                     .order_by(s.c.created_at.desc(), s.c.session_id.desc())
                 )
             ],
@@ -122,6 +130,9 @@ def reserve(job):
     """先锁住所属会话。两条消息和占用标记随 Run 一起提交或一起回滚。"""
     sid, rid = job.sid, job.rid
     with engine.begin() as db:
+        # 首发时会话、Run 和两条消息共用事务，任何一步失败都不会留下空会话。
+        if job.new_cli is not None:
+            insert_session(db, sid, job.new_cli)
         row = owned(db, sid, True)
         if summary(row)["status"] != "idle":
             raise HTTPException(409)

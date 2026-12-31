@@ -78,6 +78,10 @@ class Prompt(Empty):
     content: str
 
 
+class FirstPrompt(Prompt):
+    cli: str
+
+
 def ok(request, data):
     return dict(code="OK", message="success", data=data, request_id=request.state.request_id)
 
@@ -123,6 +127,7 @@ class Job:
     """一轮发送的内存状态。取消和句柄发布都在同一事件循环中完成。"""
 
     def __init__(self, sid: str, content: str) -> None:
+        self.new_cli: str | None = None
         self.sid = sid
         self.content = content
         self.rid = uuid4().hex
@@ -280,12 +285,22 @@ class Job:
                 return
 
 
+@router.post("/messages")
+async def first_message(body: FirstPrompt):
+    return await submit(uuid4().hex, body, body.cli)
+
+
 @router.post("/{sid}/messages")
 async def send(sid: str, body: Prompt):
+    return await submit(sid, body)
+
+
+async def submit(sid: str, body: Prompt, new_cli: str | None = None):
     """首次事务成功后，即使客户端尚未收到 accepted，后台也会继续。"""
     if not body.content.strip() or len(body.content.encode()) > store.cfg.chat_input:
         raise HTTPException(422)
     job = Job(sid, body.content)
+    job.new_cli = new_cli
     # 提交刚完成时，另一个请求可能已查到 current_run。提前登记以便接收停止。
     jobs[job.rid] = job
     try:

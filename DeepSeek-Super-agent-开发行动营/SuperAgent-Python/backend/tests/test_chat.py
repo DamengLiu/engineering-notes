@@ -274,3 +274,18 @@ def test_local_choices(client, monkeypatch):
         assert chat.runtime.cfg.runtime_agent == "mock"
     assert client.post(base, json={"cli": "other"}).status_code == 422
     assert client.post(base, json={"cli": "codex", "model": "other"}).status_code == 422
+
+
+def test_first_message_creates_visible_history(client):
+    # 旧空会话不展示，真实消息即使碰巧叫“新聊天”也不能被过滤。
+    client.post(base, json={}).raise_for_status()
+    assert client.get(base).json()["data"]["sessions"] == []
+    for cli, content in [("mock", "  "), ("unknown", "hi")]:
+        assert (
+            client.post(base + "/messages", json=dict(cli=cli, content=content)).status_code == 422
+        )
+    with store.engine.connect() as db:
+        assert len(db.execute(select(store.s)).all()) == 1
+    client.post(base + "/messages", json=dict(cli="mock", content="新聊天")).raise_for_status()
+    rows = client.get(base).json()["data"]["sessions"]
+    assert len(rows) == 1 and rows[0]["title"] == "新聊天"
